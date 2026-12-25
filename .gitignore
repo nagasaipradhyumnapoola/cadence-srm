@@ -28,5 +28,7 @@ academia_snapshot.json
 *.private.json
 .portal_session*
 *.dpapi
+android-native/
+releases/
 .DS_Store
 Thumbs.db
