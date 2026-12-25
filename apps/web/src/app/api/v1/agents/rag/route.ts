@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const uid = auth.user?.id ?? null;
 
   const todayIso = getTodayIsoIST();
-  const tomorrowIso = new Date(Date.parse(`${todayIso}T00:00:00+05:30`) + 86400000).toISOString().slice(0, 10);
+  const tomorrowIso = getTodayIsoIST(new Date(Date.now() + 86400000));
 
   const sources: SourceRef[] = [];
 

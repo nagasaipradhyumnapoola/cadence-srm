@@ -121,7 +121,7 @@ export async function callLlmWithTools(params: {
   for (let round = 0; round <= maxRounds; round++) {
     try {
       const payload: Record<string, unknown> = {
-        model: round === 0 ? cfg.model : cfg.fallbackModel || cfg.model,
+        model: round === 0 ? cfg.model : cfg.model,
         messages: history,
         max_tokens: params.maxTokens ?? 700,
         temperature: params.temperature ?? 0.2,
@@ -143,6 +143,40 @@ export async function callLlmWithTools(params: {
 
       if (!res.ok) {
         const text = await res.text().catch(() => "");
+        // If router rejected tool calling on selected model, retry once without tools using grounded context
+        if (payload.tools && (res.status === 400 || res.status === 429)) {
+          const plainRes = await fetch(`${cfg.baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${cfg.apiKey}`,
+            },
+            body: JSON.stringify({
+              model: cfg.model,
+              messages: history,
+              max_tokens: params.maxTokens ?? 700,
+              temperature: params.temperature ?? 0.2,
+            }),
+            signal: AbortSignal.timeout(22000),
+          });
+          if (plainRes.ok) {
+            const plainData = (await plainRes.json()) as {
+              model?: string;
+              usage?: { total_tokens?: number };
+              choices?: Array<{ message?: ChatMessage }>;
+            };
+            const pMsg = plainData.choices?.[0]?.message;
+            if (pMsg?.content?.trim()) {
+              return {
+                ok: true,
+                content: pMsg.content.trim(),
+                model: plainData.model || cfg.model,
+                tokensUsed: tokensUsed + (plainData.usage?.total_tokens ?? 0),
+                toolTrace,
+              };
+            }
+          }
+        }
         return {
           ok: false,
           content: "",

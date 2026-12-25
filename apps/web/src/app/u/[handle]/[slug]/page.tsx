@@ -28,10 +28,7 @@ export default function BookEventTypePage({
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
 
-  const [dateIso, setDateIso] = useState(() => {
-    const d = new Date(Date.parse(`${getTodayIsoIST()}T00:00:00+05:30`) + 86400000);
-    return d.toISOString().slice(0, 10);
-  });
+  const [dateIso, setDateIso] = useState(() => getTodayIsoIST(new Date(Date.now() + 86400000)));
   const [data, setData] = useState<{
     profile: { full_name: string; handle: string; pet_theme: string };
     selected_event_type: {

@@ -120,7 +120,7 @@ export async function POST(req: Request) {
   if (body.batch && body.enrollments?.length && meetings?.length) {
     const today = new Date(`${getTodayIsoIST()}T00:00:00+05:30`);
     for (let i = 0; i < 14; i++) {
-      const iso = new Date(today.getTime() + i * 86400000).toISOString().slice(0, 10);
+      const iso = getTodayIsoIST(new Date(today.getTime() + i * 86400000));
       const cls = deriveClassesForDate(iso, body.batch, body.enrollments);
       const blocks = cls.classes.map((c) => ({
         starts_at: c.starts_at,

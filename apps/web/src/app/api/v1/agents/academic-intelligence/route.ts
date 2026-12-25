@@ -77,8 +77,7 @@ export async function POST(req: Request) {
   const freeStudySlots: Array<{ date: string; starts_at: string; ends_at: string; local_start: string }> = [];
 
   for (let offset = 1; offset <= 5 && freeStudySlots.length < 3; offset++) {
-    const d = new Date(baseDate.getTime() + offset * 86400000);
-    const iso = d.toISOString().slice(0, 10);
+    const iso = getTodayIsoIST(new Date(baseDate.getTime() + offset * 86400000));
     const computed = computeDailySlots({
       dateIso: iso,
       durationMinutes: 60,
