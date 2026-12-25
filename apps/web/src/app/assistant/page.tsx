@@ -1,166 +1,305 @@
 "use client";
 
-import React, { useState } from "react";
-import { Send, Sparkles, ExternalLink } from "lucide-react";
-import { motion } from "framer-motion";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowUp, ExternalLink, History, Loader2, Plus, RotateCcw, Square } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { Markdown } from "@/components/markdown";
 import { useApp } from "@/components/providers";
-import { Button, Card, Input, PageHeader } from "@/components/ui";
-import { PipAvatar } from "@/components/pip-pet";
+import { Button, Modal, PageHeader, Skeleton } from "@/components/ui";
+import { createClient } from "@/lib/supabase/client";
+import { formatIstDateTime } from "@/lib/utils";
 
-interface Msg {
+interface Source {
+  title: string;
+  url: string | null;
+}
+
+interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
-  sources?: Array<{ title: string; url: string | null; type: string; verified_at: string }>;
-  tool_calls?: Array<{ name: string; args: Record<string, unknown> }>;
-  used_fallback?: boolean;
-  model?: string | null;
+  sources?: Source[];
+  failed?: boolean;
 }
 
-const QUICK_PROMPTS = [
+const SUGGESTIONS = [
+  "When are the semester results coming?",
   "What is tomorrow's day order?",
-  "When does the even semester start?",
-  "Which hackathons are happening in Chennai?",
-  "Find notes and PYQs for Calculus",
+  "How many classes can I miss?",
+  "Find DBMS unit 3 notes",
+  "Which hackathons are coming up in Chennai?",
+  "Explain deadlock with an example",
 ];
+const MAX_LENGTH = 2000;
 
 export default function AssistantPage() {
-  const { profile } = useApp();
-  const [threadId, setThreadId] = useState<string | undefined>();
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([
-    {
-      id: "welcome",
-      role: "assistant",
-      content: "Hey! I'm Pip. Ask me anything about your schedule, day order, events, notes, or papers.",
-    },
-  ]);
+  return (
+    <AppShell allowGuest>
+      <Suspense fallback={<Skeleton className="h-64" />}>
+        <Assistant />
+      </Suspense>
+    </AppShell>
+  );
+}
 
-  async function ask(text: string) {
-    const clean = text.trim();
-    if (!clean || busy) return;
-    setInput("");
-    const userMsg: Msg = { id: `u-${Date.now()}`, role: "user", content: clean };
-    setMessages((prev) => [...prev, userMsg]);
-    setBusy(true);
-    try {
-      const res = await fetch("/api/v1/agents/rag", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: clean, thread_id: threadId }),
-      });
-      const json = await res.json();
-      if (json.thread_id) setThreadId(json.thread_id);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          content: json.answer || json.error || "Unable to respond right now.",
-          sources: json.sources ?? [],
-          tool_calls: json.tool_calls ?? [],
-          used_fallback: json.used_fallback,
-          model: json.model,
-        },
-      ]);
-    } finally {
-      setBusy(false);
-    }
+function Assistant() {
+  const { user } = useApp();
+  const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
+  const asked = useSearchParams().get("q");
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [step, setStep] = useState<string | null>(null);
+  const [threads, setThreads] = useState<Array<{ id: string; title: string; updated_at: string }> | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const running = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const busy = step !== null;
+
+  const ask = useCallback(
+    async (text: string, thread: string | null) => {
+      const question = text.trim();
+      if (!question || running.current) return;
+      const control = new AbortController();
+      running.current = control;
+      setInput("");
+      setStep("Thinking");
+      setMessages((prev) => [...prev.filter((m) => !m.failed), { id: crypto.randomUUID(), role: "user", content: question }]);
+      const reply = (m: Omit<Message, "id" | "role">) => setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", ...m }]);
+      try {
+        const res = await fetch("/api/v1/agents/rag", {
+          method: "POST",
+          signal: control.signal,
+          headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+          body: JSON.stringify({ message: question, ...(thread ? { thread_id: thread } : {}) }),
+        });
+        if (!res.ok || !res.body) {
+          const json = await res.json().catch(() => null);
+          reply({ content: json?.error ?? "That did not work. Try again.", failed: true });
+          return;
+        }
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let rest = "";
+        let answered = false;
+        for (;;) {
+          const { done, value } = await reader.read();
+          rest += value ?? "";
+          const lines = rest.split("\n");
+          rest = done ? "" : (lines.pop() ?? "");
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const event = JSON.parse(line);
+            if (event.type === "step") setStep(event.label);
+            else {
+              answered = true;
+              if (event.type === "error") reply({ content: event.error, failed: true });
+              else {
+                reply({ content: event.answer, sources: event.sources ?? [] });
+                if (event.thread_id) setThreadId(event.thread_id);
+              }
+            }
+          }
+          if (done) break;
+        }
+        if (!answered) reply({ content: "The answer was cut off. Try again.", failed: true });
+      } catch {
+        if (!control.signal.aborted) reply({ content: "No connection. Check your internet and try again.", failed: true });
+      } finally {
+        if (running.current === control) {
+          running.current = null;
+          setStep(null);
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!asked) return;
+    router.replace("/assistant", { scroll: false });
+    void ask(asked, null);
+  }, [asked, ask, router]);
+
+  useEffect(() => {
+    if (messages.length) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [messages.length, busy]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
+
+  function stop() {
+    running.current?.abort();
+    running.current = null;
+    setStep(null);
   }
 
+  function startNew() {
+    stop();
+    setMessages([]);
+    setThreadId(null);
+    inputRef.current?.focus();
+  }
+
+  async function openHistory() {
+    setHistoryOpen(true);
+    const { data } = await supabase.from("assistant_threads").select("id,title,updated_at").eq("user_id", user!.id).order("updated_at", { ascending: false }).limit(30);
+    setThreads((data ?? []) as Array<{ id: string; title: string; updated_at: string }>);
+  }
+
+  async function openThread(id: string) {
+    stop();
+    setHistoryOpen(false);
+    const { data } = await supabase.from("assistant_messages").select("id,role,content,sources").eq("thread_id", id).in("role", ["user", "assistant"]).order("created_at").limit(200);
+    setMessages((data ?? []) as Message[]);
+    setThreadId(id);
+  }
+
+  const lastQuestion = messages.findLast((m) => m.role === "user")?.content;
+
   return (
-    <AppShell>
+    <div className="mx-auto flex min-h-[calc(100dvh-13rem)] max-w-3xl flex-col md:min-h-[calc(100dvh-9rem)]">
       <PageHeader
-        title="Ask Pip"
-        subtitle="Instant answers about campus & your schedule."
+        title="Ask Cadence"
+        subtitle={messages.length ? undefined : "Answers from your timetable, the SRM calendar, the library and the web."}
+        actions={
+          <>
+            {user && (
+              <Button variant="ghost" size="sm" onClick={() => void openHistory()}>
+                <History className="h-4 w-4" /> Past chats
+              </Button>
+            )}
+            {messages.length > 0 && (
+              <Button variant="outline" size="sm" onClick={startNew}>
+                <Plus className="h-4 w-4" /> New chat
+              </Button>
+            )}
+          </>
+        }
       />
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {QUICK_PROMPTS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => void ask(p)}
-            className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
-          >
-            {p}
-          </button>
-        ))}
-      </div>
-
-      <Card className="flex h-[58dvh] flex-col p-4">
-        <div className="flex-1 space-y-4 overflow-y-auto pr-1">
-          {messages.map((m) => (
-            <motion.div
-              key={m.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              {m.role === "assistant" && (
-                <PipAvatar mood={busy ? "thinking" : "happy"} theme={profile?.pet_theme || "teal"} size={36} className="shrink-0" />
-              )}
-              <div
-                className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                  m.role === "user"
-                    ? "bg-[var(--primary)] text-white dark:text-[#042f2e]"
-                    : "border border-[var(--border)] bg-[var(--bg)] text-[var(--text)]"
-                }`}
-              >
-                <p className="whitespace-pre-wrap">{m.content}</p>
-
-                {m.sources && m.sources.length > 0 && (
-                  <div className="mt-3 space-y-1 border-t border-[var(--border)] pt-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                      Sources
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.sources.map((s, idx) => (
-                        <a
-                          key={idx}
-                          href={s.url || "#"}
-                          target={s.url ? "_blank" : undefined}
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text)] hover:text-[var(--primary)]"
-                        >
-                          {s.title}
-                          {s.url && <ExternalLink className="h-2.5 w-2.5" />}
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </motion.div>
+      {messages.length === 0 && !busy ? (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {SUGGESTIONS.map((s) => (
+            <li key={s}>
+              <button type="button" onClick={() => void ask(s, null)} className="min-h-14 w-full cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-sm font-semibold hover:border-[var(--primary)]">
+                {s}
+              </button>
+            </li>
           ))}
-
+        </ul>
+      ) : (
+        <div role="log" aria-label="Conversation" className="space-y-5">
+          {messages.map((m) =>
+            m.role === "user" ? (
+              <p key={m.id} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[var(--primary-soft)] px-4 py-2.5 text-sm">
+                {m.content}
+              </p>
+            ) : (
+              <div key={m.id} className="text-sm leading-relaxed">
+                {m.failed ? <p role="alert" className="font-semibold text-[var(--danger)]">{m.content}</p> : <Markdown text={m.content} />}
+                {m.failed && lastQuestion && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => {
+                      setMessages((prev) => prev.slice(0, prev.findLastIndex((x) => x.role === "user")));
+                      void ask(lastQuestion, threadId);
+                    }}
+                  >
+                    <RotateCcw className="h-4 w-4" /> Try again
+                  </Button>
+                )}
+                <Sources sources={m.sources ?? []} />
+              </div>
+            )
+          )}
           {busy && (
-            <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
-              <PipAvatar mood="thinking" size={34} />
-              <span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 animate-spin text-[var(--primary)]" /> Thinking...</span>
-            </div>
+            <p role="status" className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+              <Loader2 className="h-4 w-4 animate-spin" /> {step}
+            </p>
           )}
         </div>
+      )}
+      <div ref={endRef} className="h-28 shrink-0 scroll-mb-40" />
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(input);
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(input, threadId);
+        }}
+        className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] mt-auto flex items-end gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-lg focus-within:border-[var(--primary)] md:bottom-4"
+      >
+        <textarea
+          ref={inputRef}
+          rows={1}
+          aria-label="Your question"
+          placeholder="Ask anything"
+          maxLength={MAX_LENGTH}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void ask(input, threadId);
+            }
           }}
-          className="mt-4 flex gap-2 border-t border-[var(--border)] pt-3"
-        >
-          <Input
-            placeholder="Ask about day orders, exams, hackathons, attendance, or scheduling..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-          />
-          <Button type="submit" disabled={busy || !input.trim()}>
-            <Send className="h-4 w-4" /> Send
-          </Button>
-        </form>
-      </Card>
-    </AppShell>
+          className="min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] sm:text-sm"
+        />
+        {busy ? (
+          <Button size="icon" variant="secondary" aria-label="Stop" onClick={stop}><Square className="h-4 w-4 fill-current" /></Button>
+        ) : (
+          <Button type="submit" size="icon" aria-label="Send" disabled={!input.trim()}><ArrowUp className="h-5 w-5" /></Button>
+        )}
+      </form>
+
+      <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} title="Past chats">
+        {!threads ? (
+          <Skeleton className="h-32" />
+        ) : threads.length === 0 ? (
+          <p className="text-sm text-[var(--text-muted)]">No chats yet.</p>
+        ) : (
+          <ul className="-mx-2">
+            {threads.map((t) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => void openThread(t.id)} className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-left hover:bg-[var(--surface-muted)]">
+                  <span className="block truncate text-sm font-semibold">{t.title}</span>
+                  <span className="text-xs text-[var(--text-muted)]">{formatIstDateTime(t.updated_at)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function Sources({ sources }: { sources: Source[] }) {
+  const linked = sources.filter((s): s is { title: string; url: string } => Boolean(s.url && /^(https?:\/\/|\/(?![/\\]))/.test(s.url)));
+  if (!linked.length) return null;
+  const style = "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--text)]";
+  return (
+    <ul aria-label="Sources" className="mt-3 flex flex-wrap gap-2">
+      {linked.map((s) => (
+        <li key={s.url} className="max-w-full">
+          {s.url.startsWith("/") ? (
+            <Link href={s.url} className={style}><span className="truncate">{s.title}</span></Link>
+          ) : (
+            <a href={s.url} target="_blank" rel="noopener noreferrer" className={style}>
+              <span className="truncate">{s.title}</span> <ExternalLink className="h-3 w-3 shrink-0" />
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

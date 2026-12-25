@@ -3,8 +3,7 @@
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { Clock, MapPin, Users, ArrowRight, Sparkles } from "lucide-react";
-import { Card, Badge, Skeleton } from "@/components/ui";
-import { PipAvatar } from "@/components/pip-pet";
+import { Card, Badge, Logo, Skeleton } from "@/components/ui";
 
 interface PublicEventType {
   id: string;
@@ -25,8 +24,6 @@ interface PublicProfile {
   program: string;
   department: string | null;
   bio: string | null;
-  pet_name: string;
-  pet_theme: string;
 }
 
 export default function PublicProfileBookingPage({
@@ -67,7 +64,7 @@ export default function PublicProfileBookingPage({
   if (notFound || !profile) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] p-6 text-center">
-        <PipAvatar mood="thinking" size={80} />
+        <Logo />
         <h1 className="mt-4 text-2xl font-extrabold">Booking page not found</h1>
         <p className="mt-1 text-sm text-[var(--text-muted)]">No Cadence student found for @{handle}.</p>
         <Link href="/" className="mt-5 text-sm font-semibold text-[var(--primary)] hover:underline">
@@ -81,7 +78,6 @@ export default function PublicProfileBookingPage({
     <div className="min-h-dvh bg-[var(--bg)] px-4 py-12">
       <div className="mx-auto max-w-3xl">
         <Card className="p-7 text-center">
-          <PipAvatar mood="wave" theme={profile.pet_theme || "teal"} size={66} />
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight">{profile.full_name || profile.handle}</h1>
           <p className="mt-1 font-mono-tabular text-xs text-[var(--primary)]">
             @{profile.handle} · {profile.campus} {profile.program}
@@ -96,7 +92,7 @@ export default function PublicProfileBookingPage({
         <div className="mt-6 grid gap-3">
           {eventTypes.length === 0 ? (
             <Card className="p-8 text-center text-sm text-[var(--text-muted)]">
-              No public event types are active right now.
+              No meeting times are open right now.
             </Card>
           ) : (
             eventTypes.map((et) => (
@@ -106,7 +102,7 @@ export default function PublicProfileBookingPage({
                     <div className="flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: et.color }} />
                       <h2 className="text-base font-bold">{et.title}</h2>
-                      <Badge tone="neutral">{et.kind.replace("_", " ")}</Badge>
+                      <Badge tone="neutral">{et.kind.replaceAll("_", " ")}</Badge>
                     </div>
                     {et.description && <p className="mt-1 text-sm text-[var(--text-muted)]">{et.description}</p>}
                     <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">

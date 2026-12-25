@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Plus, Trash2, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
 import { getTodayIsoIST } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
@@ -68,15 +69,16 @@ export default function AvailabilityPage() {
       label: newRule.label,
     });
     if (error) {
-      toast("Invalid rule", "error", error.message);
+      toast("Not saved", "error", newRule.end_time <= newRule.start_time ? "The end must be after the start." : error.message);
       return;
     }
-    toast("Availability rule saved", "success");
+    toast("Saved", "success");
     void load();
   }
 
   async function removeRule(id: string) {
-    await supabase.from("availability_rules").delete().eq("id", id);
+    const { error } = await supabase.from("availability_rules").delete().eq("id", id);
+    if (error) toast("Not removed", "error", error.message);
     void load();
   }
 
@@ -84,44 +86,46 @@ export default function AvailabilityPage() {
     <AppShell>
       <PageHeader
         title="Availability"
-        subtitle="Preferred hours around your classes."
+        subtitle="Set hours you want to keep, and see when you are free."
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           <Card>
-            <h2 className="text-base font-bold">Add Rule</h2>
+            <h2 className="text-base font-bold">Add hours</h2>
             <form onSubmit={addRule} className="mt-4 space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
                 <select
+                  aria-label="Day"
                   value={newRule.day_of_week}
                   onChange={(e) => setNewRule({ ...newRule, day_of_week: Number(e.target.value) })}
-                  className="h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+                  className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
                 >
                   {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
                 </select>
                 <select
+                  aria-label="Kind"
                   value={newRule.rule_kind}
                   onChange={(e) => setNewRule({ ...newRule, rule_kind: e.target.value as RuleRow["rule_kind"] })}
-                  className="h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+                  className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
                 >
-                  <option value="preferred">Preferred Free</option>
-                  <option value="protected_study">Protected Study</option>
+                  <option value="preferred">Good for meetings</option>
+                  <option value="protected_study">Study time</option>
                   <option value="unavailable">Unavailable</option>
-                  <option value="club">Club Commitment</option>
+                  <option value="club">Club</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
-                <Input type="time" value={newRule.start_time} onChange={(e) => setNewRule({ ...newRule, start_time: e.target.value })} />
-                <Input type="time" value={newRule.end_time} onChange={(e) => setNewRule({ ...newRule, end_time: e.target.value })} />
+                <Input type="time" aria-label="From" value={newRule.start_time} onChange={(e) => setNewRule({ ...newRule, start_time: e.target.value })} />
+                <Input type="time" aria-label="To" value={newRule.end_time} onChange={(e) => setNewRule({ ...newRule, end_time: e.target.value })} />
               </div>
-              <Input placeholder="Label (e.g. DSA Practice)" value={newRule.label} onChange={(e) => setNewRule({ ...newRule, label: e.target.value })} />
-              <Button type="submit" className="w-full"><Plus className="h-4 w-4" /> Add Rule</Button>
+              <Input aria-label="Name" placeholder="Name, like DSA practice" maxLength={120} value={newRule.label} onChange={(e) => setNewRule({ ...newRule, label: e.target.value })} />
+              <Button type="submit" className="w-full"><Plus className="h-4 w-4" /> Add</Button>
             </form>
           </Card>
 
           <Card>
-            <h2 className="mb-3 text-base font-bold">Configured Rules ({rules.length})</h2>
+            <h2 className="mb-3 text-base font-bold">Your hours</h2>
             <div className="space-y-2">
               {rules.map((r) => (
                 <div key={r.id} className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-2 text-xs">
@@ -131,10 +135,10 @@ export default function AvailabilityPage() {
                       {String(r.start_time).slice(0, 5)}–{String(r.end_time).slice(0, 5)}
                     </span>
                     <Badge tone={r.rule_kind === "preferred" ? "green" : r.rule_kind === "protected_study" ? "amber" : "neutral"} className="ml-2">
-                      {r.rule_kind.replace("_", " ")}
+                      {r.rule_kind.replaceAll("_", " ")}
                     </Badge>
                   </div>
-                  <button type="button" onClick={() => void removeRule(r.id)} className="cursor-pointer p-1 text-[var(--text-muted)] hover:text-[var(--danger)]" aria-label="Remove rule">
+                  <button type="button" onClick={() => void removeRule(r.id)} className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)]" aria-label={`Remove ${r.label || DAYS[r.day_of_week]}`}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -147,29 +151,28 @@ export default function AvailabilityPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold">
-                <Clock className="h-4 w-4 text-[var(--primary)]" /> Live Slot Computation
+                <Clock className="h-4 w-4 text-[var(--primary)]" /> Free time on a day
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                {preview?.dayOrder ? `SRM Day Order ${preview.dayOrder}` : "No day order / holiday"} · State:{" "}
-                <strong>{preview?.academicState ?? "loading"}</strong>
+                {!preview ? "Loading" : preview.dayOrder ? `Day order ${preview.dayOrder}` : "No classes this day"}
               </p>
             </div>
-            <Input type="date" className="w-44" value={previewDate} onChange={(e) => setPreviewDate(e.target.value)} />
+            <Input type="date" aria-label="Date" className="w-44" value={previewDate} onChange={(e) => setPreviewDate(e.target.value)} />
           </div>
 
           {preview?.academicState === "unknown" && (
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-dashed border-[var(--unknown)]/50 bg-[var(--surface-muted)]/60 p-3 text-xs">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
               <span>
-                Your class timetable isn&apos;t connected yet, so class hours (08:00–18:10) stay marked <strong>Unknown</strong> instead of showing as free. Connect your SRM portal in <strong>Settings</strong> to update automatically.
+                Your timetable is not here yet, so class hours show as not known. <Link href="/connect" className="font-semibold underline">Import it from SRM</Link>
               </span>
             </div>
           )}
 
           <div className="mt-4 flex flex-wrap gap-3 text-[11px] font-semibold">
-            <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> Confirmed Free</span>
-            <span className="flex items-center gap-1 text-[var(--accent)]">■ Confirmed Busy</span>
-            <Badge tone="unknown">Unknown (unverified)</Badge>
+            <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> Free</span>
+            <span className="flex items-center gap-1 text-[var(--accent)]">■ Busy</span>
+            <Badge tone="unknown">Not known</Badge>
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -186,7 +189,7 @@ export default function AvailabilityPage() {
               >
                 {slot.local_start}
                 {slot.reasons.length > 0 && (
-                  <p className="mt-0.5 truncate text-[9px] font-normal">{slot.reasons[0].replace("_", " ")}</p>
+                  <p className="mt-0.5 truncate text-[11px] font-normal">{slot.reasons[0].replaceAll("_", " ")}</p>
                 )}
               </div>
             ))}

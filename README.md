@@ -9,8 +9,8 @@ Original scheduling, availability coordination, contact management, and agentic 
   - `btree_gist` atomic double-booking exclusion constraint on `meetings`
   - `pgvector` HNSW (384-dim deterministic embeddings) + `tsvector` GIN hybrid RRF search
   - `pg_cron` + `SKIP LOCKED` durable job queue
-- **Android APK**: React Native + Expo + TypeScript (`apps/mobile`) with floating **Pip** companion bubble & local notifications.
-- **Windows Desktop Pet `.exe`**: Tauri v2 + Rust (`apps/desktop`) with transparent, always-on-top, draggable **Pip** desktop pet synced to live SRM day orders & system tray.
+- **Android APK**: React Native + Expo + TypeScript (`apps/mobile`) around the web app, with local notifications.
+- **Windows `.exe`**: Tauri v2 + Rust (`apps/desktop`), the web app in its own window.
 - **Three Bounded AI Agents**:
   1. **Event Discovery Agent** (`/api/v1/agents/event-discovery`) — 17 SRM KTR & Chennai sources.
   2. **Academic Intelligence Agent** (`/api/v1/agents/academic-intelligence`) — Enrollments, attendance/marks watch, live SRM PYQ API coverage, conflict-free study proposals.

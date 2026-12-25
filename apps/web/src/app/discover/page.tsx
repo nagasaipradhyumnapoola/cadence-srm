@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Compass, Sparkles, MapPin, Calendar, ExternalLink, Bookmark, CalendarPlus } from "lucide-react";
+import { Compass, RefreshCw, MapPin, Calendar, ExternalLink, Bookmark, CalendarPlus } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Badge, Input, PageHeader, Skeleton } from "@/components/ui";
-import { formatIstDateTime } from "@/lib/utils";
+import { Button, Card, Badge, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui";
+import { cn, formatIstDateTime } from "@/lib/utils";
 
 interface EventRow {
   id: string;
@@ -34,70 +34,96 @@ export default function DiscoverPage() {
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [agentBusy, setAgentBusy] = useState(false);
-  const [agentBrief, setAgentBrief] = useState<{ summary: string; steps: Array<{ label: string; detail: string; status: string }> } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [onlySaved, setOnlySaved] = useState(false);
+  const uid = user?.id;
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const qs = new URLSearchParams();
-    if (scope !== "all") qs.set("scope", scope);
-    if (q.trim()) qs.set("q", q.trim());
-    const res = await fetch(`/api/v1/agents/event-discovery?${qs}`);
-    if (res.ok) {
-      const json = await res.json();
-      setEvents(json.events ?? []);
-    }
-    if (user) {
-      const { data } = await supabase.from("saved_events").select("event_id").eq("user_id", user.id);
-      setSavedIds(new Set((data ?? []).map((x) => x.event_id)));
-    }
-    setLoading(false);
-  }, [scope, q, supabase, user]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      const qs = new URLSearchParams();
+      if (scope !== "all") qs.set("scope", scope);
+      if (q.trim()) qs.set("q", q.trim());
+      try {
+        const res = await fetch(`/api/v1/agents/event-discovery?${qs}`, { signal });
+        if (!res.ok) throw new Error();
+        const json = await res.json();
+        if (signal?.aborted) return;
+        setEvents(json.events ?? []);
+        setFailed(false);
+      } catch {
+        if (signal?.aborted) return;
+        setFailed(true);
+      }
+      setLoading(false);
+    },
+    [scope, q]
+  );
 
+  // Wait until typing stops, and drop answers to older searches.
   useEffect(() => {
-    void load();
+    const control = new AbortController();
+    const timer = setTimeout(() => void load(control.signal), 250);
+    return () => {
+      clearTimeout(timer);
+      control.abort();
+    };
   }, [load]);
 
-  async function runDiscoveryAgent() {
+  useEffect(() => {
+    if (!uid) return;
+    supabase
+      .from("saved_events")
+      .select("event_id")
+      .eq("user_id", uid)
+      .then(({ data }) => setSavedIds(new Set((data ?? []).map((x) => x.event_id))));
+  }, [supabase, uid]);
+
+  async function refresh() {
     setAgentBusy(true);
     try {
       const res = await fetch("/api/v1/agents/event-discovery", { method: "POST" });
       const json = await res.json();
-      if (res.ok) {
-        setAgentBrief({ summary: json.output?.summary || "", steps: json.steps ?? [] });
-        toast("Event Discovery Agent completed!", "success", `${json.output?.upcoming_count ?? 0} upcoming verified events.`);
-        void load();
-      }
+      if (!res.ok) throw new Error(json.error);
+      toast("Events checked", "success", json.output?.summary || undefined);
+      await load();
+    } catch (err) {
+      toast("Could not check for new events", "error", err instanceof Error && err.message ? err.message : "Try again later.");
     } finally {
       setAgentBusy(false);
     }
   }
 
   async function toggleSave(evt: EventRow) {
-    if (!user) {
+    if (!uid) {
       toast("Sign in to save events", "info");
       return;
     }
-    if (savedIds.has(evt.id)) {
-      await supabase.from("saved_events").delete().eq("user_id", user.id).eq("event_id", evt.id);
+    const was = savedIds.has(evt.id);
+    const set = (on: boolean) =>
       setSavedIds((prev) => {
         const next = new Set(prev);
-        next.delete(evt.id);
+        if (on) next.add(evt.id);
+        else next.delete(evt.id);
         return next;
       });
-    } else {
-      await supabase.from("saved_events").insert({ user_id: user.id, event_id: evt.id });
-      setSavedIds((prev) => new Set(prev).add(evt.id));
-      toast("Event saved!", "success");
+    set(!was);
+    const { error } = was
+      ? await supabase.from("saved_events").delete().eq("user_id", uid).eq("event_id", evt.id)
+      : await supabase.from("saved_events").insert({ user_id: uid, event_id: evt.id });
+    if (error) {
+      set(was);
+      toast("Not saved", "error", error.message);
     }
   }
 
   async function addToCalendar(evt: EventRow) {
-    if (!user || !evt.starts_at) {
-      toast("Sign in to add events to Calendar", "info");
+    if (!evt.starts_at) return;
+    if (!user) {
+      toast("Sign in to add events to your calendar", "info");
       return;
     }
     const endIso = evt.ends_at || new Date(Date.parse(evt.starts_at) + 2 * 3600000).toISOString();
-    await supabase.from("personal_events").insert({
+    const { error } = await supabase.from("personal_events").insert({
       user_id: user.id,
       title: evt.title,
       description: evt.summary,
@@ -108,44 +134,34 @@ export default function DiscoverPage() {
       is_protected: false,
       source: "discovered_event",
     });
-    toast("Added to Calendar!", "success", evt.title);
+    if (error) toast("Not added", "error", error.message);
+    else toast("Added to your calendar", "success", evt.title);
   }
 
+  const shown = onlySaved ? events.filter((e) => savedIds.has(e.id)) : events;
+
   return (
-    <AppShell>
+    <AppShell allowGuest>
       <PageHeader
-        title="Discover"
-        subtitle="SRM KTR & Chennai events."
+        title="Events"
+        subtitle="Hackathons, workshops and fests at SRM KTR and around Chennai."
         actions={
-          <Button variant="accent" onClick={() => void runDiscoveryAgent()} disabled={agentBusy}>
-            <Sparkles className="h-4 w-4" /> {agentBusy ? "Refreshing..." : "Refresh Events"}
-          </Button>
+          user && (
+            <Button variant="outline" onClick={() => void refresh()} disabled={agentBusy}>
+              <RefreshCw className={cn("h-4 w-4", agentBusy && "animate-spin")} /> {agentBusy ? "Checking" : "Check for new"}
+            </Button>
+          )
         }
       />
 
-      {agentBrief && (
-        <Card className="mb-6 border-[var(--accent)]/40 bg-[var(--accent-soft)]/30">
-          <Badge tone="amber">Latest Update</Badge>
-          <p className="mt-2 text-sm text-[var(--text)]">{agentBrief.summary}</p>
-        </Card>
-      )}
-
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-1.5">
-          {(["all", "internal", "external"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setScope(s)}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold capitalize transition-colors ${
-                scope === s ? "bg-[var(--primary)] text-white dark:text-[#042f2e]" : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
-              }`}
-            >
-              {s === "all" ? "All Events" : s === "internal" ? "SRM KTR" : "Chennai External"}
-            </button>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
+        <Input type="search" aria-label="Search events" placeholder="Search events" value={q} onChange={(e) => setQ(e.target.value)} className="sm:w-64" />
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+          {([["all", "All"], ["internal", "SRM KTR"], ["external", "Chennai"]] as const).map(([id, label]) => (
+            <FilterChip key={id} on={scope === id} onClick={() => setScope(id)}>{label}</FilterChip>
           ))}
+          {savedIds.size > 0 && <FilterChip on={onlySaved} onClick={() => setOnlySaved((v) => !v)}>Saved</FilterChip>}
         </div>
-        <Input placeholder="Search hackathons, workshops..." value={q} onChange={(e) => setQ(e.target.value)} className="sm:w-64" />
       </div>
 
       {loading ? (
@@ -153,67 +169,54 @@ export default function DiscoverPage() {
           <Skeleton className="h-44" />
           <Skeleton className="h-44" />
         </div>
+      ) : failed ? (
+        <EmptyState icon={<Compass className="h-5 w-5" />} title="Events did not load" description="Check your connection and try again." action={<Button onClick={() => void load()}>Try again</Button>} />
+      ) : shown.length === 0 ? (
+        <EmptyState icon={<Compass className="h-5 w-5" />} title="No events found" description={q ? "Try fewer words." : "New events show here after they are checked against their own page."} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {events.map((evt) => {
+          {shown.map((evt) => {
             const isSaved = savedIds.has(evt.id);
             return (
-              <Card key={evt.id} className="flex flex-col justify-between p-5">
+              <Card key={evt.id} className="flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      <Badge tone={evt.scope === "internal" ? "teal" : "amber"}>
-                        {evt.scope === "internal" ? "SRM KTR" : "Chennai"}
-                      </Badge>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      <Badge tone={evt.scope === "internal" ? "teal" : "amber"}>{evt.scope === "internal" ? "SRM KTR" : "Chennai"}</Badge>
                       <Badge tone="neutral">{evt.category}</Badge>
-                      <Badge tone="green">Verified</Badge>
                     </div>
-                    <button
-                      type="button"
-                      aria-label="Save event"
-                      onClick={() => void toggleSave(evt)}
-                      className="cursor-pointer rounded-lg p-1.5 hover:bg-[var(--surface-muted)]"
-                    >
-                      <Bookmark className={`h-4 w-4 ${isSaved ? "fill-[var(--primary)] text-[var(--primary)]" : "text-[var(--text-muted)]"}`} />
-                    </button>
+                    <Button variant="ghost" size="icon" className="-mr-2 -mt-2" aria-pressed={isSaved} aria-label={isSaved ? `Remove ${evt.title} from saved` : `Save ${evt.title}`} onClick={() => void toggleSave(evt)}>
+                      <Bookmark className={cn("h-5 w-5", isSaved && "fill-current text-[var(--primary)]")} />
+                    </Button>
                   </div>
-                  <h3 className="mt-3 text-base font-extrabold">{evt.title}</h3>
-                  <p className="text-xs font-semibold text-[var(--primary)]">{evt.organizer}</p>
-                  {evt.summary && <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">{evt.summary}</p>}
-                  <div className="mt-3 space-y-1 text-xs text-[var(--text-muted)]">
-                    {evt.starts_at && (
-                      <p className="flex items-center gap-1.5 font-mono-tabular">
-                        <Calendar className="h-3.5 w-3.5" /> {formatIstDateTime(evt.starts_at)}
-                      </p>
-                    )}
-                    {evt.venue && <p className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" /> {evt.venue}</p>}
-                    {evt.fee && <p className="text-[11px]">Fee: {evt.fee} · Eligibility: {evt.eligibility || "Open"}</p>}
+                  <h2 className="mt-1 text-base font-bold">{evt.title}</h2>
+                  <p className="text-sm text-[var(--text-muted)]">{evt.organizer}</p>
+                  {evt.summary && <p className="mt-2 line-clamp-4 text-sm">{evt.summary}</p>}
+                  <div className="mt-3 space-y-1.5 text-sm text-[var(--text-muted)]">
+                    {evt.starts_at && <p className="flex items-center gap-2"><Calendar className="h-4 w-4 shrink-0" /> {formatIstDateTime(evt.starts_at)}</p>}
+                    {evt.venue && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" /> {evt.venue}</p>}
+                    {(evt.fee || evt.eligibility) && <p>{[evt.fee && `Fee: ${evt.fee}`, evt.eligibility].filter(Boolean).join(" · ")}</p>}
                   </div>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
-                  <Button size="sm" variant="secondary" onClick={() => void addToCalendar(evt)}>
-                    <CalendarPlus className="h-3.5 w-3.5" /> Add to Calendar
-                  </Button>
-                  {evt.registration_url && (
-                    <a href={evt.registration_url} target="_blank" rel="noreferrer">
-                      <Button size="sm" variant="outline">
-                        Register / Source <ExternalLink className="h-3.5 w-3.5" />
-                      </Button>
-                    </a>
-                  )}
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border)] pt-4">
+                  {evt.starts_at && <Button size="sm" variant="secondary" onClick={() => void addToCalendar(evt)}><CalendarPlus className="h-4 w-4" /> Add to calendar</Button>}
+                  <a href={evt.registration_url || evt.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-xs font-semibold hover:bg-[var(--surface-muted)]">
+                    {evt.registration_url ? "Register" : "Event page"} <ExternalLink className="h-4 w-4" />
+                  </a>
                 </div>
               </Card>
             );
           })}
         </div>
       )}
-
-      {!loading && events.length === 0 && (
-        <Card className="p-8 text-center text-sm text-[var(--text-muted)]">
-          <Compass className="mx-auto mb-2 h-6 w-6 text-[var(--primary)]" />
-          No verified events match your filter.
-        </Card>
-      )}
     </AppShell>
+  );
+}
+
+function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn("h-10 shrink-0 cursor-pointer rounded-full border px-4 text-sm font-semibold", on ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "border-[var(--border)] text-[var(--text-muted)]")}>
+      {children}
+    </button>
   );
 }

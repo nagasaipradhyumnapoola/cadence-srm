@@ -1,329 +1,371 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, CheckCircle2, XCircle, GraduationCap, CalendarDays } from "lucide-react";
-import { getTodayIsoIST } from "@cadence/shared";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { getTodayIsoIST, type DerivedClassSession } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
+import { Button, Card, Input, Modal, PageHeader, Skeleton } from "@/components/ui";
+import { examTime, useClassExams } from "@/lib/class-exams";
+import { usePersonalRows, type TaskRow } from "@/lib/personal-rows";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Badge, Input, Modal, PageHeader } from "@/components/ui";
-import { formatIstTime } from "@/lib/utils";
+import { cn, formatClock, formatDay, formatIstTime, istDate, relativeDay } from "@/lib/utils";
 
 interface CalDay {
   date: string;
-  weekday: string;
-  term: string;
   day_order: number | null;
   status: string;
   event_title: string | null;
 }
 
-interface PersonalEvt {
+interface PersonalEvent {
   id: string;
   title: string;
-  category: string;
   starts_at: string;
   ends_at: string;
   location: string | null;
-  is_protected: boolean;
 }
 
+interface Meeting {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+}
+
+interface PortalExam {
+  id: string;
+  title: string;
+  course_code: string | null;
+  exam_date: string;
+  start_time: string | null;
+  hall: string | null;
+}
+
+type Mark = "present" | "absent";
+type Kind = "exam" | "class" | "event" | "meeting" | "task";
+
+interface Entry {
+  id: string;
+  kind: Kind;
+  title: string;
+  detail: string;
+  /** Orders the day. Entries without a time come first. */
+  sort: string;
+  href?: string;
+  event?: PersonalEvent;
+  session?: DerivedClassSession;
+}
+
+const COLOR: Record<Kind, string> = { exam: "var(--danger)", class: "var(--primary)", event: "var(--accent)", meeting: "var(--success)", task: "var(--text-muted)" };
+const KIND_NAME: Record<Kind, string> = { exam: "Exam", class: "Class", event: "Event", meeting: "Meeting", task: "Task" };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const daysIn = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
+const shiftMonth = (month: string, by: number) => {
+  const d = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
+};
+const range = (from: string, to: string) => `${formatIstTime(from)} to ${formatIstTime(to)}`;
+const codeOf = (c: DerivedClassSession) => c.course_code.split(" / ")[0];
+
 export default function CalendarPage() {
-  const { user, toast } = useApp();
-  const supabase = useMemo(() => createClient(), []);
-  const todayIso = getTodayIsoIST();
-  const [view, setView] = useState<"month" | "day">("month");
-  const [month, setMonth] = useState(todayIso.slice(0, 7));
-  const [selectedDate, setSelectedDate] = useState(todayIso);
-  const [calDays, setCalDays] = useState<CalDay[]>([]);
-  const [personalEvents, setPersonalEvents] = useState<PersonalEvt[]>([]);
-  const [enrolledCodes, setEnrolledCodes] = useState<string[]>([]);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [attCourse, setAttCourse] = useState("");
-  const [attLogs, setAttLogs] = useState<Array<{ id: string; date: string; course_code: string; status: string }>>([]);
-
-  const [evtForm, setEvtForm] = useState({
-    title: "",
-    category: "personal",
-    date: getTodayIsoIST(),
-    start: "18:00",
-    end: "19:00",
-    location: "",
-    is_protected: true,
-  });
-
-  const load = useCallback(async () => {
-    const start = `${month}-01`;
-    const end = `${month}-31`;
-    const res = await fetch(`/api/v1/calendar?start=${start}&end=${end}&date=${selectedDate}`);
-    if (res.ok) {
-      const json = await res.json();
-      setCalDays(json.calendar_days ?? []);
-      setPersonalEvents(json.personal_events ?? []);
-    }
-    if (user) {
-      const [{ data }, { data: enr }] = await Promise.all([
-        supabase
-          .from("student_attendance_logs")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .limit(12),
-        supabase
-          .from("student_enrollments")
-          .select("course_code")
-          .eq("user_id", user.id)
-          .eq("is_active", true),
-      ]);
-      setAttLogs((data ?? []) as Array<{ id: string; date: string; course_code: string; status: string }>);
-      const codes = Array.from(new Set((enr ?? []).map((e) => e.course_code).filter(Boolean)));
-      setEnrolledCodes(codes);
-      setAttCourse((prev) => prev || codes[0] || "");
-    }
-  }, [month, selectedDate, supabase, user]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function addPersonalEvent(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user) return;
-    const { error } = await supabase.from("personal_events").insert({
-      user_id: user.id,
-      title: evtForm.title.trim(),
-      category: evtForm.category,
-      starts_at: new Date(`${evtForm.date}T${evtForm.start}:00+05:30`).toISOString(),
-      ends_at: new Date(`${evtForm.date}T${evtForm.end}:00+05:30`).toISOString(),
-      location: evtForm.location || null,
-      is_protected: evtForm.is_protected,
-      source: "manual",
-    });
-    if (error) {
-      toast("Failed to add event", "error", error.message);
-      return;
-    }
-    toast("Personal event saved", "success");
-    setCreateOpen(false);
-    void load();
-  }
-
-  async function deletePersonal(id: string) {
-    await supabase.from("personal_events").delete().eq("id", id);
-    toast("Deleted personal event", "info");
-    void load();
-  }
-
-  async function logSelfAttendance(status: "present" | "absent") {
-    if (!user || !attCourse.trim()) return;
-    await supabase.from("student_attendance_logs").insert({
-      user_id: user.id,
-      date: selectedDate,
-      course_code: attCourse.toUpperCase(),
-      status,
-      source: "student_reported",
-    });
-    toast(`Logged ${status} (student-reported)`, "success", "Kept separate from official Academia attendance.");
-    void load();
-  }
-
-  const dayMeta = calDays.find((d) => d.date === selectedDate);
-  const dayPersonal = personalEvents.filter((p) => p.starts_at.slice(0, 10) === selectedDate);
-
   return (
     <AppShell>
+      <Calendar />
+    </AppShell>
+  );
+}
+
+function Calendar() {
+  const { user, toast } = useApp();
+  const supabase = useMemo(() => createClient(), []);
+  const today = getTodayIsoIST();
+  const [selected, setSelected] = useState(today);
+  const month = selected.slice(0, 7);
+  const [days, setDays] = useState<CalDay[] | null>(null);
+  const [events, setEvents] = useState<PersonalEvent[]>([]);
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [portalExams, setPortalExams] = useState<PortalExam[]>([]);
+  const [classes, setClasses] = useState<{ date: string; list: DerivedClassSession[]; known: boolean } | null>(null);
+  const [marks, setMarks] = useState<Record<string, Mark>>({});
+  const [failed, setFailed] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const { exams } = useClassExams();
+  const tasks = usePersonalRows<TaskRow>("student_tasks");
+  const uid = user?.id;
+
+  const loadMonth = useCallback(async () => {
+    if (!uid) return;
+    const start = `${month}-01`;
+    const end = `${month}-${daysIn(month)}`;
+    try {
+      const [res, met, ex] = await Promise.all([
+        fetch(`/api/v1/calendar?start=${start}&end=${end}`),
+        supabase.from("meetings").select("id,title,starts_at,ends_at,status").eq("host_id", uid).in("status", ["pending", "confirmed"]).gte("starts_at", `${start}T00:00:00+05:30`).lte("starts_at", `${end}T23:59:59+05:30`),
+        supabase.from("student_academic_records").select("id,title,course_code,exam_date,start_time,hall").eq("user_id", uid).eq("record_type", "exam").gte("exam_date", start).lte("exam_date", end),
+      ]);
+      if (!res.ok || met.error || ex.error) throw new Error();
+      const json = await res.json();
+      setDays(json.calendar_days ?? []);
+      setEvents(json.personal_events ?? []);
+      setMeetings(met.data ?? []);
+      setPortalExams((ex.data ?? []) as PortalExam[]);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+      setDays((prev) => prev ?? []);
+    }
+  }, [month, supabase, uid]);
+
+  useEffect(() => {
+    void loadMonth();
+  }, [loadMonth]);
+
+  useEffect(() => {
+    if (!uid) return;
+    let live = true;
+    fetch(`/api/v1/calendar?start=${selected}&end=${selected}&date=${selected}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then((json) => live && setClasses({ date: selected, list: json.derived_classes_for_date ?? [], known: Boolean(json.academic_timetable_known) }))
+      .catch(() => live && setFailed(true));
+    supabase
+      .from("student_attendance_logs")
+      .select("course_code,period,status")
+      .eq("user_id", uid)
+      .eq("date", selected)
+      .order("created_at")
+      .then(({ data }) => live && setMarks(Object.fromEntries((data ?? []).map((l) => [`${l.course_code}-${l.period ?? ""}`, l.status as Mark]))));
+    return () => {
+      live = false;
+    };
+  }, [selected, supabase, uid]);
+
+  const byDate = useMemo(() => {
+    const map = new Map<string, Entry[]>();
+    const add = (date: string, entry: Entry) => map.set(date, [...(map.get(date) ?? []), entry]);
+    for (const e of exams) add(e.exam_date, { id: e.id, kind: "exam", title: `${e.exam_name}: ${e.subject}`, detail: [examTime(e), e.venue].filter(Boolean).join(" · "), sort: e.start_time ?? "", href: "/exams" });
+    for (const e of portalExams) add(e.exam_date, { id: e.id, kind: "exam", title: e.title, detail: [e.start_time && formatClock(e.start_time), e.hall && `Hall ${e.hall}`].filter(Boolean).join(" · "), sort: e.start_time ?? "" });
+    const clockOf = (iso: string) => new Date(Date.parse(iso) + 5.5 * 3600000).toISOString().slice(11, 16);
+    for (const e of events) add(istDate(e.starts_at), { id: e.id, kind: "event", title: e.title, detail: [range(e.starts_at, e.ends_at), e.location].filter(Boolean).join(" · "), sort: clockOf(e.starts_at), event: e });
+    for (const m of meetings) add(istDate(m.starts_at), { id: m.id, kind: "meeting", title: m.title, detail: `${range(m.starts_at, m.ends_at)}${m.status === "pending" ? " · waiting for your answer" : ""}`, sort: clockOf(m.starts_at), href: "/meetings" });
+    for (const t of tasks.rows) if (t.due_at && !t.done_at) add(istDate(t.due_at), { id: t.id, kind: "task", title: t.title, detail: `Due ${formatIstTime(t.due_at)}`, sort: clockOf(t.due_at), href: "/tasks" });
+    return map;
+  }, [exams, portalExams, events, meetings, tasks.rows]);
+
+  const info = new Map((days ?? []).map((d) => [d.date, d]));
+  const day = info.get(selected);
+  const dayClasses = classes?.date === selected ? classes : null;
+  const entries: Entry[] = [
+    ...(byDate.get(selected) ?? []),
+    ...(dayClasses?.list ?? []).map((c): Entry => ({ id: `${c.starts_at}-${c.course_code}`, kind: "class", title: c.course_title, detail: [range(c.starts_at, c.ends_at), c.room].filter(Boolean).join(" · "), sort: c.starts_at.slice(11, 16), session: c })),
+  ].sort((a, b) => a.sort.localeCompare(b.sort));
+  const blanks = (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7;
+
+  function goTo(next: string) {
+    setDays(null);
+    setSelected(next === today.slice(0, 7) ? today : `${next}-01`);
+  }
+
+  async function removeEvent(e: PersonalEvent) {
+    const { error } = await supabase.from("personal_events").delete().eq("id", e.id);
+    if (error) return toast("Not deleted", "error", error.message);
+    setEvents((prev) => prev.filter((x) => x.id !== e.id));
+    toast("Event deleted", "success", e.title);
+  }
+
+  async function mark(c: DerivedClassSession, status: Mark) {
+    if (!uid) return;
+    const code = codeOf(c);
+    const key = `${code}-${c.period}`;
+    const before = marks[key];
+    const next = before === status ? undefined : status;
+    const set = (value: Mark | undefined) =>
+      setMarks(({ [key]: _old, ...rest }) => (value ? { ...rest, [key]: value } : rest));
+    set(next);
+    const old = await supabase.from("student_attendance_logs").delete().eq("user_id", uid).eq("date", selected).eq("course_code", code).eq("period", c.period);
+    const error = old.error ?? (next ? (await supabase.from("student_attendance_logs").insert({ user_id: uid, date: selected, course_code: code, period: c.period, status: next, source: "student_reported" })).error : null);
+    if (error) {
+      set(before);
+      toast("Not saved", "error", error.message);
+    }
+  }
+
+  return (
+    <>
       <PageHeader
-        title="Calendar"
-        subtitle="Day orders, classes, and plans."
+        title={formatDay(`${month}-01`, { month: "long", year: "numeric" })}
         actions={
           <>
-            <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-40" />
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="h-4 w-4" /> Personal Event
-            </Button>
+            {selected !== today && <Button variant="ghost" size="sm" onClick={() => (month === today.slice(0, 7) ? setSelected(today) : goTo(today.slice(0, 7)))}>Today</Button>}
+            <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => goTo(shiftMonth(month, -1))}><ChevronLeft className="h-5 w-5" /></Button>
+            <Button variant="outline" size="icon" aria-label="Next month" onClick={() => goTo(shiftMonth(month, 1))}><ChevronRight className="h-5 w-5" /></Button>
+            <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add event</Button>
           </>
         }
       />
+      {failed && <p role="alert" className="mb-4 text-sm font-semibold text-[var(--danger)]">The calendar did not load fully. <button type="button" className="min-h-11 cursor-pointer underline" onClick={() => void loadMonth()}>Try again</button></p>}
 
-      <div className="mb-4 flex gap-2">
-        {(["month", "day"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setView(v)}
-            className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold capitalize ${
-              view === v ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
-            }`}
-          >
-            {v} View
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-8">
-          {view === "month" ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5">
-              {calDays.map((d) => {
-                const isSelected = d.date === selectedDate;
-                const hasPersonal = personalEvents.some((p) => p.starts_at.slice(0, 10) === d.date);
-                return (
-                  <button
-                    key={d.date}
-                    type="button"
-                    onClick={() => setSelectedDate(d.date)}
-                    className={`cursor-pointer rounded-xl border p-2.5 text-left transition-all ${
-                      isSelected
-                        ? "border-[var(--primary)] bg-[var(--primary-soft)]/50 ring-1 ring-[var(--primary)]"
-                        : d.status === "holiday"
-                          ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]/40"
-                          : "border-[var(--border)] bg-[var(--bg)] hover:border-[var(--primary)]/40"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono-tabular text-xs font-bold">{d.date.slice(8)}</span>
-                      <span className="text-[10px] text-[var(--text-muted)]">{d.weekday}</span>
-                    </div>
-                    {d.day_order ? (
-                      <Badge tone="teal" className="mt-1.5 px-1.5 py-0 text-[10px]">DO {d.day_order}</Badge>
-                    ) : d.status === "holiday" ? (
-                      <Badge tone="amber" className="mt-1.5 px-1.5 py-0 text-[10px]">Holiday</Badge>
-                    ) : (
-                      <span className="mt-1.5 block text-[10px] text-[var(--text-muted)]">—</span>
-                    )}
-                    {d.event_title && (
-                      <p className="mt-1 line-clamp-2 text-[10px] text-[var(--text-muted)]">{d.event_title}</p>
-                    )}
-                    {hasPersonal && <span className="mt-1 inline-block h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />}
-                  </button>
-                );
-              })}
-            </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+        <div>
+          {!days ? (
+            <Skeleton className="h-96" />
           ) : (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-lg font-extrabold">
-                  <CalendarDays className="h-5 w-5 text-[var(--primary)]" /> {selectedDate}
-                </h2>
-                {dayMeta?.day_order && <Badge tone="teal">Day Order {dayMeta.day_order}</Badge>}
+            <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--border)]">
+              <div aria-hidden className="grid grid-cols-7 bg-[var(--surface)] text-center text-xs font-semibold text-[var(--text-muted)]">
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d} className="py-2">{d}</span>)}
               </div>
-              {dayMeta?.event_title && (
-                <div className="rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)]/30 p-3 text-xs">
-                  <Badge tone="teal" className="mb-1"><GraduationCap className="h-3 w-3" /> Official SRMIST KTR</Badge>
-                  <p className="font-semibold">{dayMeta.event_title}</p>
-                </div>
-              )}
-              {dayPersonal.length === 0 ? (
-                <p className="py-6 text-sm text-[var(--text-muted)]">No personal events entered for {selectedDate}.</p>
-              ) : (
-                dayPersonal.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
-                    <div>
-                      <p className="font-bold">{p.title}</p>
-                      <p className="font-mono-tabular text-[var(--text-muted)]">
-                        {formatIstTime(p.starts_at)} – {formatIstTime(p.ends_at)} · {p.category} (Manual)
-                      </p>
-                    </div>
-                    <button type="button" onClick={() => void deletePersonal(p.id)} className="cursor-pointer p-1 text-[var(--danger)]" aria-label="Delete event">
-                      <Trash2 className="h-4 w-4" />
+              <div className="grid grid-cols-7 gap-px">
+                {Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} className="bg-[var(--bg)]" />)}
+                {Array.from({ length: daysIn(month) }, (_, i) => {
+                  const date = `${month}-${pad(i + 1)}`;
+                  const d = info.get(date);
+                  const list = byDate.get(date) ?? [];
+                  const off = d?.status === "holiday";
+                  const label = [formatDay(date, { weekday: "long", day: "numeric", month: "long" }), d?.day_order && `day order ${d.day_order}`, off && "holiday", d?.event_title, ...list.map((e) => `${KIND_NAME[e.kind]}: ${e.title}`)].filter(Boolean).join(", ");
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      aria-label={label}
+                      aria-pressed={date === selected}
+                      onClick={() => setSelected(date)}
+                      className={cn("flex min-h-16 cursor-pointer flex-col items-center gap-0.5 p-1 sm:min-h-24 sm:items-stretch sm:p-1.5", date === selected ? "bg-[var(--primary-soft)]" : off ? "bg-[var(--accent-soft)]" : "bg-[var(--surface)] hover:bg-[var(--surface-muted)]")}
+                    >
+                      <span className="flex items-center justify-between gap-1">
+                        <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold", date === today && "bg-[var(--primary)] text-[var(--surface)]")}>{i + 1}</span>
+                        {d?.day_order && <span className="hidden text-xs text-[var(--text-muted)] sm:inline">Day {d.day_order}</span>}
+                      </span>
+                      <span className="hidden min-w-0 space-y-0.5 text-left sm:block">
+                        {list.slice(0, 2).map((e) => (
+                          <span key={e.id} className="flex items-center gap-1 text-xs"><span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: COLOR[e.kind] }} /><span className="truncate">{e.title}</span></span>
+                        ))}
+                        {list.length > 2 ? <span className="text-xs text-[var(--text-muted)]">{list.length - 2} more</span> : list.length === 0 && d?.event_title && <span className="line-clamp-2 text-xs text-[var(--text-muted)]">{d.event_title}</span>}
+                      </span>
+                      <span className="flex h-2 items-center gap-0.5 sm:hidden">
+                        {[...new Set(list.map((e) => e.kind))].map((k) => <span key={k} className="h-1.5 w-1.5 rounded-full" style={{ background: COLOR[k] }} />)}
+                      </span>
+                      {d?.day_order && <span className="text-[11px] leading-none text-[var(--text-muted)] sm:hidden">D{d.day_order}</span>}
                     </button>
-                  </div>
-                ))
-              )}
+                  );
+                })}
+                {Array.from({ length: (7 - ((blanks + daysIn(month)) % 7)) % 7 }, (_, i) => <span key={`e${i}`} className="bg-[var(--bg)]" />)}
+              </div>
             </div>
           )}
-        </Card>
-
-        <div className="space-y-4 lg:col-span-4">
-          <Card>
-            <h2 className="text-sm font-extrabold">Selected Day: {selectedDate}</h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              {dayMeta?.day_order ? `Official Day Order ${dayMeta.day_order}` : dayMeta?.status || "Outside 2026-27 planner"}
-            </p>
-            {dayMeta?.event_title && <p className="mt-2 rounded-xl bg-[var(--bg)] p-2.5 text-xs">{dayMeta.event_title}</p>}
-            <div className="mt-3 space-y-1.5">
-              {dayPersonal.map((p) => (
-                <div key={p.id} className="flex items-center justify-between rounded-lg bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs">
-                  <span className="truncate font-semibold">{p.title}</span>
-                  <button type="button" onClick={() => void deletePersonal(p.id)} className="cursor-pointer text-[var(--danger)]" aria-label="Delete">
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card>
-            <Badge tone="amber" className="mb-2">Student-Reported Tracker</Badge>
-            <h2 className="text-sm font-extrabold">Quick Class Attendance Log</h2>
-            <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-              Self-reported log — kept clearly separate from official Academia attendance.
-            </p>
-            <div className="mt-3 flex gap-2">
-              <Input
-                list="enrolled-courses-list"
-                value={attCourse}
-                onChange={(e) => setAttCourse(e.target.value)}
-                placeholder="Course code"
-              />
-              <datalist id="enrolled-courses-list">
-                {enrolledCodes.map((c) => <option key={c} value={c} />)}
-              </datalist>
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <Button size="sm" onClick={() => void logSelfAttendance("present")}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Present
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => void logSelfAttendance("absent")}>
-                <XCircle className="h-3.5 w-3.5 text-[var(--danger)]" /> Absent
-              </Button>
-            </div>
-            <div className="mt-3 space-y-1">
-              {attLogs.slice(0, 5).map((l) => (
-                <div key={l.id} className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                  <span className="font-mono-tabular">{l.date} · {l.course_code}</span>
-                  <Badge tone={l.status === "present" ? "green" : "red"}>{l.status}</Badge>
-                </div>
-              ))}
-            </div>
-          </Card>
         </div>
+
+        <section aria-live="polite">
+          <h2 className="text-lg font-extrabold tracking-tight">{formatDay(selected, { weekday: "long", day: "numeric", month: "long" })}</h2>
+          <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+            {[relativeDay(today, selected), day?.day_order ? `day order ${day.day_order}` : day?.status === "holiday" && !/holiday/i.test(day.event_title ?? "") ? "holiday" : null, day?.event_title].filter(Boolean).join(" · ")}
+          </p>
+          {entries.length > 0 ? (
+            <Card className="mt-4 divide-y divide-[var(--border)] p-0">
+              {entries.map((e) => (
+                <div key={e.id} className="flex items-start gap-3 px-4 py-3">
+                  <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR[e.kind] }} />
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-semibold">{e.href ? <Link href={e.href} className="hover:underline">{e.title}</Link> : e.title}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{[KIND_NAME[e.kind], e.detail].filter(Boolean).join(" · ")}</p>
+                    {e.session && selected <= today && (
+                      <div role="group" aria-label={`My attendance for ${e.title}`} className="mt-2 flex gap-2">
+                        {(["present", "absent"] as const).map((s) => {
+                          const on = marks[`${codeOf(e.session!)}-${e.session!.period}`] === s;
+                          return (
+                            <button key={s} type="button" aria-pressed={on} onClick={() => void mark(e.session!, s)} className={cn("h-10 cursor-pointer rounded-lg border px-3 text-xs font-semibold", on ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "border-[var(--border)] text-[var(--text-muted)]")}>
+                              {s === "present" ? "I was there" : "I missed it"}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  {e.event && <Button variant="ghost" size="icon" className="-my-1.5 -mr-2" aria-label={`Delete ${e.title}`} onClick={() => void removeEvent(e.event!)}><Trash2 className="h-4 w-4" /></Button>}
+                </div>
+              ))}
+            </Card>
+          ) : (
+            dayClasses && <p className="mt-4 rounded-2xl border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--text-muted)]">Nothing planned.</p>
+          )}
+          {dayClasses && !dayClasses.known && day?.day_order && (
+            <p className="mt-3 text-sm text-[var(--text-muted)]">
+              Classes are not shown yet. <Link href="/connect" className="font-semibold text-[var(--primary-ink)] underline">Import your timetable</Link>
+            </p>
+          )}
+        </section>
       </div>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Personal Event">
-        <form onSubmit={addPersonalEvent} className="space-y-3.5">
-          <div>
-            <label className="mb-1 block text-xs font-semibold">Title *</label>
-            <Input required value={evtForm.title} onChange={(e) => setEvtForm({ ...evtForm, title: e.target.value })} placeholder="Algorithms Revision" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <select
-              value={evtForm.category}
-              onChange={(e) => setEvtForm({ ...evtForm, category: e.target.value })}
-              className="h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
-            >
-              <option value="personal">Personal</option>
-              <option value="study">Protected Study</option>
-              <option value="deadline">Deadline</option>
-              <option value="club">Club Event</option>
-              <option value="exam_prep">Exam Prep</option>
-            </select>
-            <Input type="date" value={evtForm.date} onChange={(e) => setEvtForm({ ...evtForm, date: e.target.value })} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input type="time" value={evtForm.start} onChange={(e) => setEvtForm({ ...evtForm, start: e.target.value })} />
-            <Input type="time" value={evtForm.end} onChange={(e) => setEvtForm({ ...evtForm, end: e.target.value })} />
-          </div>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={evtForm.is_protected} onChange={(e) => setEvtForm({ ...evtForm, is_protected: e.target.checked })} />
-            Block this time on my public booking page (protected time)
-          </label>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit">Save Event</Button>
-          </div>
-        </form>
+      <Modal open={adding} onClose={() => setAdding(false)} title="Add event">
+        {adding && uid && (
+          <AddEvent
+            date={selected}
+            uid={uid}
+            onSaved={(date) => {
+              setAdding(false);
+              setSelected(date);
+              if (date.slice(0, 7) === month) void loadMonth();
+            }}
+          />
+        )}
       </Modal>
-    </AppShell>
+    </>
+  );
+}
+
+function AddEvent({ date, uid, onSaved }: { date: string; uid: string; onSaved: (date: string) => void }) {
+  const { toast } = useApp();
+  const supabase = useMemo(() => createClient(), []);
+  const [form, setForm] = useState({ title: "", category: "personal", date, start: "18:00", end: "19:00", location: "", is_protected: true });
+  const [busy, setBusy] = useState(false);
+  const backwards = form.end <= form.start;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (backwards) return;
+    setBusy(true);
+    const { error } = await supabase.from("personal_events").insert({
+      user_id: uid,
+      title: form.title.trim(),
+      category: form.category,
+      starts_at: new Date(`${form.date}T${form.start}:00+05:30`).toISOString(),
+      ends_at: new Date(`${form.date}T${form.end}:00+05:30`).toISOString(),
+      location: form.location.trim() || null,
+      is_protected: form.is_protected,
+      source: "manual",
+    });
+    setBusy(false);
+    if (error) return toast("Not saved", "error", error.message);
+    toast("Event added", "success");
+    onSaved(form.date);
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <label className="block text-xs font-semibold">Title<Input required maxLength={200} className="mt-1" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-xs font-semibold">
+          Kind
+          <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-1 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+            <option value="personal">Personal</option>
+            <option value="study">Study</option>
+            <option value="deadline">Deadline</option>
+            <option value="club">Club</option>
+            <option value="exam_prep">Exam preparation</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold">Date<Input required type="date" className="mt-1" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+        <label className="text-xs font-semibold">Starts<Input required type="time" className="mt-1" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} /></label>
+        <label className="text-xs font-semibold">Ends<Input required type="time" className="mt-1" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} /></label>
+      </div>
+      {backwards && <p role="alert" className="text-xs font-semibold text-[var(--danger)]">The end must be after the start.</p>}
+      <label className="block text-xs font-semibold">Place<Input maxLength={200} className="mt-1" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label>
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" className="h-5 w-5 accent-[var(--primary)]" checked={form.is_protected} onChange={(e) => setForm({ ...form, is_protected: e.target.checked })} /> Nobody can book me at this time
+      </label>
+      <Button type="submit" className="w-full" disabled={busy || backwards}>{busy ? "Saving" : "Save event"}</Button>
+    </form>
   );
 }

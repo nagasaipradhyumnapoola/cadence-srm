@@ -19,8 +19,8 @@ const ITEMS = [
     detail: "Marks, exams, and free-time study blocks.",
   },
   {
-    id: "pip",
-    name: "Ask Pip",
+    id: "ask",
+    name: "Ask Cadence",
     icon: MessageSquareText,
     accent: "text-emerald-600 dark:text-emerald-400",
     detail: "Day orders, notes, papers, and schedules.",

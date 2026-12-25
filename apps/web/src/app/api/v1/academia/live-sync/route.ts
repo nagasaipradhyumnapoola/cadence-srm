@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequestSupabase } from "@/lib/supabase/server";
 import { applyAcademiaSnapshot, type AcademiaSnapshotPayload } from "@/lib/academia-import";
+import { isLocalPortalOwner, LOCAL_SYNC_DISABLED } from "@/lib/local-owner";
 
 export const dynamic = "force-dynamic";
 
@@ -22,19 +23,9 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { interactive?: boolean };
   const interactive = Boolean(body?.interactive);
 
-  // Cloud (Vercel) cannot run local headless Edge/DPAPI; enqueue immediate job for connected watcher/worker
-  if (process.env.VERCEL || !fs.existsSync(SCRAPER_VENV) || !fs.existsSync(WATCHER_SCRIPT)) {
-    await supabase
-      .from("academia_connections")
-      .update({ sync_status: "syncing", updated_at: new Date().toISOString() })
-      .eq("user_id", auth.user.id);
-    return NextResponse.json({
-      ok: true,
-      mode: "queued_remote",
-      status: "queued",
-      message:
-        "Sync request recorded. Run Cadence's live portal watcher on your Windows PC to pull directly from Academia & Student Portal with instant Realtime updates across Web, APK & .exe.",
-    });
+  // The local database holds one student's records. Never import it into anyone else's account.
+  if (!isLocalPortalOwner(auth.user) || !fs.existsSync(SCRAPER_VENV) || !fs.existsSync(WATCHER_SCRIPT)) {
+    return NextResponse.json({ ok: false, status: "disabled", error: LOCAL_SYNC_DISABLED }, { status: 403 });
   }
 
   const args = [WATCHER_SCRIPT, "--once", "--json"];

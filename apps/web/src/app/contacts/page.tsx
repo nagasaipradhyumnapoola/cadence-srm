@@ -115,12 +115,14 @@ export default function ContactsPage() {
   }
 
   async function toggleFavorite(c: ContactRow) {
-    await supabase.from("contacts").update({ is_favorite: !c.is_favorite }).eq("id", c.id);
+    const { error } = await supabase.from("contacts").update({ is_favorite: !c.is_favorite }).eq("id", c.id);
+    if (error) toast("Not saved", "error", error.message);
     void load();
   }
 
   async function deleteContact(c: ContactRow) {
-    await supabase.from("contacts").delete().eq("id", c.id);
+    const { error } = await supabase.from("contacts").delete().eq("id", c.id);
+    if (error) toast("Not deleted", "error", error.message);
     setActiveContact(null);
     toast("Contact deleted", "info");
     void load();
@@ -210,7 +212,8 @@ export default function ContactsPage() {
             key={cat}
             type="button"
             onClick={() => setCategory(cat)}
-            className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold capitalize transition-colors ${
+            aria-pressed={category === cat}
+            className={`h-9 cursor-pointer rounded-full px-4 text-xs font-semibold capitalize transition-colors ${
               category === cat
                 ? "bg-[var(--primary)] text-white dark:text-[#042f2e]"
                 : "bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]"
@@ -250,7 +253,7 @@ export default function ContactsPage() {
                     type="button"
                     aria-label="Toggle favorite"
                     onClick={() => void toggleFavorite(c)}
-                    className="cursor-pointer rounded-lg p-1.5 hover:bg-[var(--surface-muted)]"
+                    className="cursor-pointer rounded-lg p-3 hover:bg-[var(--surface-muted)]"
                   >
                     <Star className={`h-4 w-4 ${c.is_favorite ? "fill-amber-400 text-amber-400" : "text-[var(--text-muted)]"}`} />
                   </button>

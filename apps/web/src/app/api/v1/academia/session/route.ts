@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { createRequestSupabase } from "@/lib/supabase/server";
 import { encryptSecretJson, maskNetId } from "@/lib/portal-crypto";
+import { isLocalPortalOwner, LOCAL_SYNC_DISABLED } from "@/lib/local-owner";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +41,12 @@ export async function GET(req: Request) {
     return NextResponse.json({
       signed_in: false,
       sessions: [],
-      local_watcher_supported: !process.env.VERCEL && fs.existsSync(SCRAPER_VENV) && fs.existsSync(WATCHER_SCRIPT),
+      local_watcher_supported: false,
       watcher: null,
     });
   }
 
+  const isOwner = isLocalPortalOwner(auth.user);
   const [{ data: sessions }, { data: conn }] = await Promise.all([
     supabase.rpc("get_my_portal_sessions"),
     supabase
@@ -58,9 +60,9 @@ export async function GET(req: Request) {
     signed_in: true,
     sessions: sessions ?? [],
     connection: conn ?? null,
-    local_watcher_supported: !process.env.VERCEL && fs.existsSync(SCRAPER_VENV) && fs.existsSync(WATCHER_SCRIPT),
-    local_vault_present: !process.env.VERCEL && fs.existsSync(SESSION_FILE),
-    watcher: readWatcherStatus(),
+    local_watcher_supported: isOwner && fs.existsSync(SCRAPER_VENV) && fs.existsSync(WATCHER_SCRIPT),
+    local_vault_present: isOwner && fs.existsSync(SESSION_FILE),
+    watcher: isOwner ? readWatcherStatus() : null,
   });
 }
 
@@ -69,6 +71,11 @@ export async function POST(req: Request) {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) {
     return NextResponse.json({ error: "Sign in to Cadence before connecting your SRM portal." }, { status: 401 });
+  }
+
+  // Cadence does not collect SRM passwords. Students sign in on SRM's own site instead.
+  if (!isLocalPortalOwner(auth.user)) {
+    return NextResponse.json({ error: LOCAL_SYNC_DISABLED }, { status: 403 });
   }
 
   const raw = await req.json().catch(() => null);
@@ -167,7 +174,7 @@ export async function PATCH(req: Request) {
     .update({ poll_interval_seconds: parsed.data.poll_interval_seconds, updated_at: new Date().toISOString() })
     .eq("user_id", auth.user.id);
 
-  if (!process.env.VERCEL && fs.existsSync(SESSION_FILE)) {
+  if (isLocalPortalOwner(auth.user) && fs.existsSync(SESSION_FILE)) {
     try {
       const env = JSON.parse(fs.readFileSync(SESSION_FILE, "utf8")) as Record<string, unknown>;
       env.poll_interval_seconds = parsed.data.poll_interval_seconds;
@@ -180,26 +187,29 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  // Always wipe local encrypted vault first when running locally
-  if (!process.env.VERCEL) {
-    for (const f of [SESSION_FILE, STATUS_FILE]) {
-      try {
-        if (fs.existsSync(f)) fs.unlinkSync(f);
-      } catch {
-        // ignore cleanup error
+  const supabase = await createRequestSupabase(req);
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  // Remove this account's local vault, and leave any other account's vault alone.
+  if (!process.env.VERCEL && fs.existsSync(SESSION_FILE)) {
+    try {
+      const envelope = JSON.parse(fs.readFileSync(SESSION_FILE, "utf8")) as { user_id?: string };
+      if (envelope.user_id === auth.user.id) {
+        fs.rmSync(SESSION_FILE, { force: true });
+        fs.rmSync(STATUS_FILE, { force: true });
       }
+    } catch (err) {
+      console.error("Could not clear the local portal vault", err);
+      return NextResponse.json({ error: "Saved portal login could not be removed from this PC." }, { status: 500 });
     }
   }
 
-  const supabase = await createRequestSupabase(req);
-  const { data: auth } = await supabase.auth.getUser();
-  if (auth.user) {
-    await supabase.rpc("clear_my_portal_sessions");
+  const { error } = await supabase.rpc("clear_my_portal_sessions");
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
-
-  return NextResponse.json({
-    ok: true,
-    cleared: true,
-    message: "Portal credentials and session cookies wiped cleanly.",
-  });
+  return NextResponse.json({ ok: true, cleared: true, message: "Saved portal login removed." });
 }

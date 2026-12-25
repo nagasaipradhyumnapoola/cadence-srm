@@ -130,6 +130,7 @@ export async function POST(req: Request) {
           busy_intervals?: Array<{ starts_at: string; ends_at: string; reason_kind: string }>;
           availability_rules?: AvailabilityRuleInput[];
           academic_timetable_connected?: boolean;
+          classes_included?: boolean;
         }
       | null;
     if (!ctx || ctx.error) {
@@ -146,7 +147,8 @@ export async function POST(req: Request) {
         ends_at: b.ends_at,
         reason: "meeting",
       })),
-      requireAcademicVerification: !ctx.academic_timetable_connected,
+      // Until the database returns class hours, teaching hours stay "unknown" instead of looking free.
+      requireAcademicVerification: !(ctx.academic_timetable_connected && ctx.classes_included),
     });
     perPerson.push(computed.slots);
     summary.push({

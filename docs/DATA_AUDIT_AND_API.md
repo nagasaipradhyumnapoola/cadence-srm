@@ -39,6 +39,6 @@ Verified on **25 December 2026** (Asia/Kolkata).
 | `GET/POST` | `/api/v1/agents/event-discovery` | Public/Auth | Agent 1: list verified events or run live source scan & summary |
 | `POST` | `/api/v1/agents/academic-intelligence` | Required | Agent 2: analyze courses/marks/PYQs & propose conflict-free study blocks |
 | `POST` | `/api/v1/agents/rag` | Public/Auth | Agent 3: SQL + hybrid `pgvector`/FTS RRF + FreeLLM structured tool calling |
-| `GET` | `/api/v1/pet/status` | Public/Auth | Live **Pip** companion pet mood & Day Order for Web, APK & `.exe` |
+| `GET` | `/api/v1/today` | Public/Auth | Day order, today's classes, next class day and attendance outlook |
 | `GET` | `/api/v1/releases` | Public | Latest compiled `.apk` & `.exe` download metadata & SHA-256 checksums |
 | `GET/POST` | `/api/v1/jobs/drain` | Cron Secret | Bounded resumable job queue drain endpoint |

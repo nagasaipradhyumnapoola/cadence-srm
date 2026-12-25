@@ -19,7 +19,7 @@ export default function NotFound() {
             <ArrowLeft className="h-4 w-4" /> Home
           </Button>
         </Link>
-        <Link href="/scheduling">
+        <Link href="/today">
           <Button>Open Scheduling</Button>
         </Link>
       </div>

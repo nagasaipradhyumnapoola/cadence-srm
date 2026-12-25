@@ -1,26 +1,22 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Cadence Pip",
-  "version": "1.0.0",
-  "identifier": "in.edu.srmist.cadence.pip",
+  "productName": "Cadence",
+  "version": "1.1.0",
+  "identifier": "in.edu.srmist.cadence.desktop",
   "build": {
     "frontendDist": "../ui"
   },
   "app": {
-    "withGlobalTauri": true,
     "windows": [
       {
-        "label": "pet",
-        "title": "Pip",
-        "url": "index.html",
-        "width": 220,
-        "height": 220,
-        "resizable": false,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "shadow": false
+        "label": "main",
+        "title": "Cadence",
+        "url": "https://cadence-srm.vercel.app/today",
+        "width": 1240,
+        "height": 820,
+        "minWidth": 380,
+        "minHeight": 560,
+        "center": true
       }
     ],
     "security": {
@@ -30,8 +26,6 @@
   "bundle": {
     "active": true,
     "targets": "nsis",
-    "icon": [
-      "icons/icon.ico"
-    ]
+    "icon": ["icons/icon.ico"]
   }
 }

@@ -5,8 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Input } from "@/components/ui";
-import { PipAvatar } from "@/components/pip-pet";
+import { Button, Card, Input, Logo } from "@/components/ui";
 import { useApp } from "@/components/providers";
 
 export default function AuthPage() {
@@ -38,8 +37,8 @@ export default function AuthPage() {
         if (err) {
           setError(err.message);
         } else if (data.session) {
-          toast("Welcome to Cadence!", "success", "Your booking link & Pip companion are ready.");
-          router.push("/scheduling");
+          toast("Welcome to Cadence!", "success", "Next, bring in your courses and timetable.");
+          router.push("/connect");
         } else {
           toast("Account created!", "info", "Check your email to confirm, then sign in.");
           setMode("signin");
@@ -53,7 +52,7 @@ export default function AuthPage() {
           setError(err.message);
         } else {
           toast("Welcome back!", "success");
-          router.push("/scheduling");
+          router.push("/today");
         }
       }
     } finally {
@@ -64,7 +63,7 @@ export default function AuthPage() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] p-4">
       <div className="mb-6 w-full max-w-md">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
+        <Link href="/" className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Cadence
         </Link>
@@ -72,7 +71,7 @@ export default function AuthPage() {
 
       <Card className="w-full max-w-md p-7 shadow-xl">
         <div className="flex flex-col items-center text-center">
-          <PipAvatar mood={busy ? "thinking" : mode === "signup" ? "wave" : "happy"} size={68} />
+          <Logo />
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight">
             {mode === "signin" ? "Sign in to Cadence" : "Create your Cadence account"}
           </h1>
@@ -154,7 +153,7 @@ export default function AuthPage() {
                 type="button"
                 onClick={() => setShowPw((s) => !s)}
                 aria-label={showPw ? "Hide password" : "Show password"}
-                className="absolute right-2.5 top-2.5 cursor-pointer text-[var(--text-muted)] hover:text-[var(--text)]"
+                className="absolute right-0 top-0 flex h-11 w-11 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>

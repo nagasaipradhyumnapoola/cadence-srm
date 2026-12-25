@@ -57,7 +57,8 @@ export async function GET(
             reason: "meeting",
           })
         ),
-        requireAcademicVerification: !data.academic_timetable_connected,
+        // Until the database returns class hours, teaching hours stay "unknown" instead of looking free.
+        requireAcademicVerification: !(data.academic_timetable_connected && data.classes_included),
       })
     : null;
 

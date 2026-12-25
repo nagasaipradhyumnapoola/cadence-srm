@@ -118,10 +118,10 @@ export default function SchedulingPage() {
       color: form.color,
     });
     if (error) {
-      toast("Could not create event type", "error", error.message);
+      toast("Could not create it", "error", error.message);
       return;
     }
-    toast("Event type created!", "success");
+    toast("Meeting type created", "success");
     setCreateOpen(false);
     setForm({ ...form, title: "", slug: "", description: "" });
     void load();
@@ -162,7 +162,7 @@ export default function SchedulingPage() {
       toast("Delete failed", "error", error.message);
       return;
     }
-    toast("Removed event type", "info");
+    toast("Removed", "info");
     void load();
   }
 
@@ -179,12 +179,12 @@ export default function SchedulingPage() {
                 onClick={() => copyLink("profile", `${window.location.origin}/u/${profile.handle}`)}
               >
                 <Copy className="h-4 w-4" />
-                Copy My Hub Link
+                Copy my page link
               </Button>
             )}
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" />
-              New Event Type
+              New meeting type
             </Button>
           </>
         }
@@ -236,9 +236,9 @@ export default function SchedulingPage() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Link2 className="h-6 w-6" />}
-          title="No event types yet"
+          title="No meeting types yet"
           description="Create your first shareable meeting type so classmates, teammates, or mentors can book you cleanly."
-          action={<Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> Create Event Type</Button>}
+          action={<Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> Create meeting type</Button>}
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -268,7 +268,7 @@ export default function SchedulingPage() {
                       <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" /> {et.location_value}
                     </span>
                     <span className="flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" /> {et.kind.replace("_", " ")} ({et.max_attendees})
+                      <Users className="h-3.5 w-3.5" /> {et.kind.replaceAll("_", " ")} ({et.max_attendees})
                     </span>
                     <span className="flex items-center gap-1">
                       <Shield className="h-3.5 w-3.5" /> {et.visibility}
@@ -290,7 +290,7 @@ export default function SchedulingPage() {
                   <Button size="sm" variant="ghost" onClick={() => void toggleActive(et)}>
                     {et.is_active ? "Pause" : "Resume"}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => void deleteEventType(et)} aria-label="Delete event type">
+                  <Button size="sm" variant="ghost" onClick={() => void deleteEventType(et)} aria-label={`Delete ${et.title}`}>
                     <Trash2 className="h-3.5 w-3.5 text-[var(--danger)]" />
                   </Button>
                 </div>
@@ -303,7 +303,7 @@ export default function SchedulingPage() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create Event Type"
+        title="Create meeting type"
         description="Configure duration, buffers, notice period, booking limits & visibility."
       >
         <form onSubmit={handleCreate} className="space-y-4">
@@ -399,7 +399,7 @@ export default function SchedulingPage() {
                 className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
               >
                 <option value="public">Public</option>
-                <option value="private">Private (token only)</option>
+                <option value="private">Private, one-time links only</option>
                 <option value="unlisted">Unlisted</option>
               </select>
             </div>
@@ -431,7 +431,7 @@ export default function SchedulingPage() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit">Create Event Type</Button>
+            <Button type="submit">Create meeting type</Button>
           </div>
         </form>
       </Modal>

@@ -91,6 +91,15 @@ export async function probeLlmHealth(): Promise<{
   }
 }
 
+interface Completion {
+  model?: string;
+  usage?: { total_tokens?: number };
+  choices?: Array<{ message?: ChatMessage }>;
+}
+
+const REQUEST_TIMEOUT_MS = 22000;
+const TOTAL_BUDGET_MS = 45000;
+
 export async function callLlmWithTools(params: {
   messages: ChatMessage[];
   tools?: ToolDef[];
@@ -108,158 +117,101 @@ export async function callLlmWithTools(params: {
   error?: string;
 }> {
   const cfg = getLlmConfig();
+  const toolTrace: Array<{ name: string; args: Record<string, unknown>; resultPreview: string }> = [];
   if (!cfg.apiKey) {
-    return { ok: false, offline: true, content: "", tokensUsed: 0, toolTrace: [], error: "LLM_API_KEY missing" };
+    return { ok: false, offline: true, content: "", tokensUsed: 0, toolTrace, error: "LLM_API_KEY missing" };
   }
 
   const history: ChatMessage[] = [...params.messages];
-  const toolTrace: Array<{ name: string; args: Record<string, unknown>; resultPreview: string }> = [];
-  let tokensUsed = 0;
-  let lastModel = cfg.model;
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
   const maxRounds = params.maxToolRounds ?? 3;
+  let tokensUsed = 0;
+  let model = cfg.model;
+  let lastError = "";
+  let unreachable = false;
 
-  for (let round = 0; round <= maxRounds; round++) {
+  async function complete(useModel: string, withTools: boolean): Promise<ChatMessage | null> {
+    const remaining = deadline - Date.now();
+    if (remaining < 1500) {
+      lastError ||= "Ran out of time";
+      return null;
+    }
     try {
-      const payload: Record<string, unknown> = {
-        model: round === 0 ? cfg.model : cfg.model,
-        messages: history,
-        max_tokens: params.maxTokens ?? 700,
-        temperature: params.temperature ?? 0.2,
-      };
-      if (params.tools?.length && round < maxRounds) {
-        payload.tools = params.tools;
-        payload.tool_choice = "auto";
-      }
-
       const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${cfg.apiKey}`,
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(22000),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+        body: JSON.stringify({
+          model: useModel,
+          messages: history,
+          max_tokens: params.maxTokens ?? 700,
+          temperature: params.temperature ?? 0.2,
+          ...(withTools ? { tools: params.tools, tool_choice: "auto" } : {}),
+        }),
+        signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remaining)),
       });
-
       if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        // If router rejected tool calling on selected model, retry once without tools using grounded context
-        if (payload.tools && (res.status === 400 || res.status === 429)) {
-          const plainRes = await fetch(`${cfg.baseUrl}/chat/completions`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${cfg.apiKey}`,
-            },
-            body: JSON.stringify({
-              model: cfg.model,
-              messages: history,
-              max_tokens: params.maxTokens ?? 700,
-              temperature: params.temperature ?? 0.2,
-            }),
-            signal: AbortSignal.timeout(22000),
-          });
-          if (plainRes.ok) {
-            const plainData = (await plainRes.json()) as {
-              model?: string;
-              usage?: { total_tokens?: number };
-              choices?: Array<{ message?: ChatMessage }>;
-            };
-            const pMsg = plainData.choices?.[0]?.message;
-            if (pMsg?.content?.trim()) {
-              return {
-                ok: true,
-                content: pMsg.content.trim(),
-                model: plainData.model || cfg.model,
-                tokensUsed: tokensUsed + (plainData.usage?.total_tokens ?? 0),
-                toolTrace,
-              };
-            }
-          }
-        }
-        return {
-          ok: false,
-          content: "",
-          tokensUsed,
-          toolTrace,
-          error: `LLM HTTP ${res.status}: ${text.slice(0, 180)}`,
-        };
+        lastError = `LLM HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 180)}`;
+        return null;
       }
-
-      const data = (await res.json()) as {
-        model?: string;
-        usage?: { total_tokens?: number };
-        choices?: Array<{ message?: ChatMessage }>;
-      };
-      lastModel = data.model || lastModel;
+      const data = (await res.json()) as Completion;
       tokensUsed += data.usage?.total_tokens ?? 0;
-
       const msg = data.choices?.[0]?.message;
-      if (!msg) {
-        return { ok: false, content: "", tokensUsed, toolTrace, error: "Empty LLM response" };
+      if (!msg || (!msg.content?.trim() && !msg.tool_calls?.length)) {
+        lastError = "Empty LLM response";
+        return null;
       }
-
-      // Preserve assistant message including thought_signature if present
-      history.push(msg);
-
-      if (msg.tool_calls?.length && params.toolHandlers && round < maxRounds) {
-        for (const tc of msg.tool_calls) {
-          const fnName = tc.function.name;
-          let args: Record<string, unknown> = {};
-          try {
-            args = JSON.parse(tc.function.arguments || "{}");
-          } catch {
-            args = {};
-          }
-          const handler = params.toolHandlers[fnName];
-          let toolResult: unknown = { error: `Unknown tool ${fnName}` };
-          if (handler) {
-            try {
-              toolResult = await handler(args);
-            } catch (e) {
-              toolResult = { error: e instanceof Error ? e.message : "Tool execution failed" };
-            }
-          }
-          const serialized = JSON.stringify(toolResult);
-          toolTrace.push({
-            name: fnName,
-            args,
-            resultPreview: serialized.slice(0, 260),
-          });
-          history.push({
-            role: "tool",
-            tool_call_id: tc.id,
-            name: fnName,
-            content: serialized.slice(0, 4000),
-          });
-        }
-        continue;
-      }
-
-      return {
-        ok: true,
-        content: (msg.content ?? "").trim(),
-        model: lastModel,
-        tokensUsed,
-        toolTrace,
-      };
+      model = data.model || useModel;
+      return msg;
     } catch (err) {
-      return {
-        ok: false,
-        offline: true,
-        content: "",
-        tokensUsed,
-        toolTrace,
-        error: err instanceof Error ? err.message : "LLM request failed",
-      };
+      lastError = err instanceof Error ? err.message : "LLM request failed";
+      unreachable = true;
+      return null;
     }
   }
 
-  return {
-    ok: false,
-    content: "",
-    tokensUsed,
-    toolTrace,
-    error: "Exceeded max tool-call rounds",
-  };
+  for (let round = 0; round <= maxRounds; round++) {
+    const withTools = Boolean(params.tools?.length) && round < maxRounds;
+    // Try the main model, then the fallback, then plain text for models that reject tools.
+    const msg =
+      (await complete(cfg.model, withTools)) ??
+      (cfg.fallbackModel !== cfg.model ? await complete(cfg.fallbackModel, withTools) : null) ??
+      (withTools ? await complete(cfg.model, false) : null);
+    if (!msg) {
+      return { ok: false, offline: unreachable, content: "", tokensUsed, toolTrace, error: lastError };
+    }
+
+    if (!msg.tool_calls?.length || !withTools) {
+      const content = (msg.content ?? "").trim();
+      return { ok: content.length > 0, content, model, tokensUsed, toolTrace, ...(content ? {} : { error: "Empty LLM response" }) };
+    }
+
+    // Keep the message as sent: some models need their thought_signature back.
+    history.push(msg);
+    const results = await Promise.all(
+      msg.tool_calls.map(async (call) => {
+        let args: Record<string, unknown> = {};
+        try {
+          args = JSON.parse(call.function.arguments || "{}") ?? {};
+        } catch {
+          args = {};
+        }
+        const handler = params.toolHandlers?.[call.function.name];
+        let result: unknown = { error: `Unknown tool ${call.function.name}` };
+        if (handler) {
+          try {
+            result = await handler(args);
+          } catch (e) {
+            result = { error: e instanceof Error ? e.message : "Tool failed" };
+          }
+        }
+        return { call, args, text: JSON.stringify(result) ?? "null" };
+      })
+    );
+    for (const { call, args, text } of results) {
+      toolTrace.push({ name: call.function.name, args, resultPreview: text.slice(0, 260) });
+      history.push({ role: "tool", tool_call_id: call.id, name: call.function.name, content: text.slice(0, 6000) });
+    }
+  }
+
+  return { ok: false, content: "", tokensUsed, toolTrace, error: "Too many tool calls" };
 }

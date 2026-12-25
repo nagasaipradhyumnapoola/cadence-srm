@@ -78,6 +78,19 @@ export function getNextClassDay(fromDateIso: string, overrideRows?: CalendarDayR
   );
 }
 
+/** "2026-27-odd" comes before "2026-27-even", which plain text order gets wrong. */
+const termOrder = (term: string) => `${term.slice(0, 7)}${/even/i.test(term) ? 1 : 0}`;
+
+/** Courses of the term being taught now or next. Without that term saved, the newest one there is. */
+export function currentTermCourses<T extends { term?: string | null }>(courses: T[], todayIso: string): T[] {
+  const teaching = getNextClassDay(todayIso)?.term ?? getCalendarDay(todayIso)?.term;
+  const today = getCalendarDay(todayIso);
+  const now = today?.day_order ? today.term : teaching;
+  const terms = [...new Set(courses.map((c) => c.term).filter((t): t is string => Boolean(t)))];
+  const pick = now && terms.includes(now) ? now : terms.sort((a, b) => termOrder(b).localeCompare(termOrder(a)))[0];
+  return pick ? courses.filter((c) => !c.term || c.term === pick) : courses;
+}
+
 export function getUpcomingMilestones(fromDateIso: string, limit = 8, overrideRows?: CalendarDayRecord[]): CalendarDayRecord[] {
   const rows = overrideRows ?? VERIFIED_CALENDAR;
   return rows

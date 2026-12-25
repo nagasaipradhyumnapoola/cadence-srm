@@ -13,9 +13,8 @@ import {
   Compass,
   GraduationCap,
 } from "lucide-react";
-import { PipAvatar } from "@/components/pip-pet";
 import { AgentTheatre } from "@/components/agent-theatre";
-import { Button, Badge } from "@/components/ui";
+import { Button, Badge, Logo } from "@/components/ui";
 import { useApp } from "@/components/providers";
 
 interface LiveStats {
@@ -49,18 +48,18 @@ export default function LandingPage() {
             <span className="text-sm font-extrabold tracking-tight">Cadence</span>
           </Link>
           <div className="flex items-center gap-2">
-            <Link href="/downloads" className="px-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
+            <Link href="/downloads" className="hidden h-10 items-center px-2 text-xs min-[360px]:flex font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
               Downloads
             </Link>
             <button
               type="button"
               aria-label="Toggle theme"
               onClick={toggleTheme}
-              className="cursor-pointer rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+              className="cursor-pointer rounded-lg p-3 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <Link href={user ? "/scheduling" : "/auth"}>
+            <Link href={user ? "/today" : "/auth"}>
               <Button size="sm" className="whitespace-nowrap">
                 {user ? "Open" : "Sign in"}
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -86,11 +85,11 @@ export default function LandingPage() {
             Schedule around <span className="text-[var(--primary)]">campus life.</span>
           </h1>
           <p className="mt-4 max-w-md text-base text-[var(--text-muted)]">
-            Booking links, contacts, events, notes, and past papers — with Pip across web, Android, and Windows.
+            Classes, exam dates, notes, past papers, tasks, and meetings in one place, on web, Android, and Windows.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link href={user ? "/scheduling" : "/auth"}>
+            <Link href={user ? "/today" : "/auth"}>
               <Button size="lg" className="whitespace-nowrap">
                 Get started
                 <ArrowRight className="h-4 w-4" />
@@ -113,9 +112,9 @@ export default function LandingPage() {
         >
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
             <div className="flex items-center gap-3 pb-4">
-              <PipAvatar mood="happy" size={50} />
+              <Logo />
               <div>
-                <p className="text-sm font-bold">Pip</p>
+                <p className="text-sm font-bold">Today on campus</p>
                 <p className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
                   {live?.today_ist ?? "SRMIST KTR"} · {live?.day_order ? `DO ${live.day_order}` : live?.today_status === "holiday" ? "Holiday" : "Live"}
                 </p>
@@ -146,7 +145,7 @@ export default function LandingPage() {
             { icon: CalendarClock, title: "Scheduling", desc: "Shareable conflict-free links.", href: "/scheduling" },
             { icon: Users, title: "Contacts", desc: "Notes, history & follow-ups.", href: "/contacts" },
             { icon: Compass, title: "Discover", desc: "SRM & Chennai events.", href: "/discover" },
-            { icon: GraduationCap, title: "Academics", desc: "Notes, PYQs & tools.", href: "/academics" },
+            { icon: GraduationCap, title: "Study library", desc: "Notes and past papers.", href: "/study" },
           ].map((f) => {
             const Icon = f.icon;
             return (
@@ -173,7 +172,6 @@ export default function LandingPage() {
       <footer className="border-t border-[var(--border)]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-7 sm:px-6">
           <div className="flex items-center gap-3">
-            <PipAvatar mood="wave" theme="amber" size={38} />
             <p className="text-sm font-semibold">Cadence for Android & Windows</p>
           </div>
           <Link href="/downloads" className="shrink-0">

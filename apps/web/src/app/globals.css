@@ -9,15 +9,15 @@
   --border: #e5e3d8;
   --text: #111618;
   --text-muted: #556066;
-  --primary: #0d9488;
-  --primary-hover: #0f766e;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
   --primary-soft: #ccfbf1;
   --primary-ink: #042f2e;
-  --accent: #ea580c;
+  --accent: #c2410c;
   --accent-soft: #ffedd5;
-  --warning: #d97706;
+  --warning: #b45309;
   --danger: #dc2626;
-  --success: #059669;
+  --success: #047857;
   --unknown: #64748b;
   --radius: 14px;
 }
@@ -41,8 +41,11 @@
   --unknown: #94a3b8;
 }
 
-* {
-  border-color: var(--border);
+/* In the base layer, so border colour classes can override it. */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 html,
@@ -51,7 +54,20 @@ body {
   color: var(--text);
   font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+}
+
+/* `hidden` here would make the body its own scroll box and stop sticky headers from sticking. */
+body {
+  overflow-x: clip;
+}
+
+/* iOS zooms the page when a focused field has text smaller than 16px. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 .font-mono-tabular {

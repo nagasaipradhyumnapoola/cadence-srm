@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { clearSyncedRows } from "@/lib/clear-rows";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
 
@@ -21,8 +22,6 @@ export interface ProfileRow {
   regulation: string;
   timezone: string;
   bio: string | null;
-  pet_name: string;
-  pet_theme: string;
   onboarding_completed: boolean;
   notification_prefs: Record<string, boolean>;
   quiet_hours: { enabled: boolean; start: string; end: string };
@@ -180,14 +179,15 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [user, fetchUnread]);
 
   const signOut = useCallback(async () => {
-    // Always wipe remembered SRM portal credentials & session cookies on logout
+    // Older versions could remember an SRM portal login on this PC. Always wipe it.
     try {
       await fetch("/api/v1/academia/session", { method: "DELETE" });
     } catch {
       // continue sign-out cleanly
     }
+    clearSyncedRows();
     await supabase.auth.signOut();
-    toast("Signed out", "info", "Your saved portal login was also cleared.");
+    toast("Signed out", "info");
   }, [supabase, toast]);
 
   return (
@@ -209,7 +209,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-20 right-4 z-[90] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2 md:bottom-5"
+        className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-[90] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2 md:bottom-5"
       >
         <AnimatePresence>
           {toasts.map((t) => (

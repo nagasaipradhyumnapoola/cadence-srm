@@ -19,13 +19,13 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "Cadence — Student Scheduling, Contacts & Academic Intelligence",
-  description:
-    "Original scheduling, availability coordination, contact management, live SRM day orders, autonomous event discovery, RAG assistant, and companion pet Pip for SRMIST Kattankulathur.",
+  description: "Classes, exam dates, notes, past papers, tasks and meetings for SRMIST Kattankulathur students.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#0D9488",
 };
 

@@ -304,3 +304,16 @@ export function detectScheduleConflicts(
   }
   return conflicts;
 }
+
+/** How many classes a student can miss, or must attend, to stay at the minimum attendance. */
+export function attendanceOutlook(
+  present: number,
+  conducted: number,
+  minimum = 0.75
+): { canMiss: number; mustAttend: number } {
+  if (conducted <= 0) return { canMiss: 0, mustAttend: 0 };
+  // The tiny offset keeps results like 3 / 0.75 = 3.9999… from rounding the wrong way.
+  const canMiss = Math.floor(present / minimum - conducted + 1e-9);
+  if (canMiss >= 0) return { canMiss, mustAttend: 0 };
+  return { canMiss: 0, mustAttend: Math.ceil((minimum * conducted - present) / (1 - minimum) - 1e-9) };
+}

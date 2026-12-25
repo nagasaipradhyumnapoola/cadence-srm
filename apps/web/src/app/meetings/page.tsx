@@ -52,19 +52,27 @@ export default function MeetingsPage() {
 
   const load = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("meetings")
       .select("*")
       .eq("host_id", user.id)
       .order("starts_at", { ascending: tab !== "past" });
-    setRows((data ?? []) as MeetingRow[]);
+    if (error) toast("Meetings did not load", "error", "Check your connection and try again.");
+    else setRows((data ?? []) as MeetingRow[]);
     setLoading(false);
-  }, [supabase, user, tab]);
+  }, [supabase, user, tab, toast]);
 
   useEffect(() => {
+    if (!user) return;
     void load();
-  }, [load]);
+    const channel = supabase
+      .channel(`meetings-page-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "meetings", filter: `host_id=eq.${user.id}` }, () => void load())
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [load, supabase, user]);
 
   const now = Date.now();
   const filtered = rows.filter((m) => {

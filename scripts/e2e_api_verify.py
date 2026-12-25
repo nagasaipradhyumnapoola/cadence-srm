@@ -78,9 +78,9 @@ def main():
         print(f"[rag:agent] HTTP {st} | model={rag['model']} | fallback={rag['used_fallback']} | tools={[t['name'] for t in rag['tool_calls']]} | sources={len(rag['sources'])}")
         print("  RAG answer preview:", rag["answer"][:260].replace("\n", " "))
 
-        # 7. Pet status & releases
-        st, pet = req("/api/v1/pet/status")
-        print(f"[pet:status] HTTP {st} | mood={pet['mood']} | headline={pet['headline']}")
+        # 7. Today summary & releases
+        st, today = req("/api/v1/today")
+        print(f"[today] HTTP {st} | date={today['today']} | day_order={today['day_order']}")
         st, rel = req("/api/v1/releases")
         print(f"[releases] HTTP {st} | count={len(rel['releases'])}")
 

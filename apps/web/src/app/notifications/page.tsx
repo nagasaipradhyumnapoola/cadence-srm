@@ -2,12 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck, Clock, Trash2 } from "lucide-react";
+import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Badge, EmptyState, PageHeader } from "@/components/ui";
-import { formatIstDateTime } from "@/lib/utils";
+import { Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui";
+import { cn, formatIstDateTime } from "@/lib/utils";
 
 interface NotifRow {
   id: string;
@@ -20,110 +20,100 @@ interface NotifRow {
 }
 
 export default function NotificationsPage() {
+  return (
+    <AppShell>
+      <Notifications />
+    </AppShell>
+  );
+}
+
+function Notifications() {
   const { user, refreshNotifications, toast } = useApp();
   const supabase = useMemo(() => createClient(), []);
-  const [rows, setRows] = useState<NotifRow[]>([]);
+  const [rows, setRows] = useState<NotifRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("notifications")
       .select("*")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(40);
-    setRows((data ?? []) as NotifRow[]);
+      .limit(60);
+    setFailed(Boolean(error));
+    if (!error) setRows((data ?? []) as NotifRow[]);
   }, [supabase, user]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function markRead(id: string) {
-    await supabase.from("notifications").update({ delivery_status: "read", read_at: new Date().toISOString() }).eq("id", id);
-    await refreshNotifications();
-    void load();
-  }
-
-  async function snooze(id: string) {
-    await supabase
-      .from("notifications")
-      .update({ delivery_status: "snoozed", snoozed_until: new Date(Date.now() + 3600000).toISOString() })
-      .eq("id", id);
-    toast("Snoozed for 1 hour", "info");
-    await refreshNotifications();
-    void load();
-  }
-
-  async function remove(id: string) {
-    await supabase.from("notifications").delete().eq("id", id);
-    await refreshNotifications();
-    void load();
-  }
-
-  async function markAllRead() {
     if (!user) return;
-    await supabase.from("notifications").update({ delivery_status: "read", read_at: new Date().toISOString() }).eq("user_id", user.id).eq("delivery_status", "unread");
-    await refreshNotifications();
-    toast("All caught up!", "success");
     void load();
+    const channel = supabase
+      .channel(`notifications-page-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, () => void load())
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [load, supabase, user]);
+
+  async function run(change: PromiseLike<{ error: { message: string } | null }>) {
+    const { error } = await change;
+    if (error) toast("That did not save", "error", error.message);
+    await Promise.all([refreshNotifications(), load()]);
   }
+  const table = () => supabase.from("notifications");
+  const read = () => ({ delivery_status: "read", read_at: new Date().toISOString() });
+  const unread = rows?.some((n) => n.delivery_status === "unread");
 
   return (
-    <AppShell>
+    <>
       <PageHeader
         title="Notifications"
-        subtitle="Updates across your devices."
         actions={
-          <Button variant="outline" onClick={() => void markAllRead()}>
-            <CheckCheck className="h-4 w-4" /> Mark All Read
-          </Button>
+          unread && user ? (
+            <Button variant="outline" onClick={() => void run(table().update(read()).eq("user_id", user.id).eq("delivery_status", "unread"))}>
+              <CheckCheck className="h-4 w-4" /> Mark all as read
+            </Button>
+          ) : undefined
         }
       />
-
-      {rows.length === 0 ? (
-        <EmptyState
-          icon={<Bell className="h-6 w-6" />}
-          title="All quiet here"
-          description="New bookings, rescheduling alerts, follow-up reminders, and academic updates will appear instantly."
-        />
+      {failed ? (
+        <EmptyState icon={<Bell className="h-5 w-5" />} title="Notifications did not load" description="Check your connection and try again." action={<Button onClick={() => void load()}>Try again</Button>} />
+      ) : !rows ? (
+        <Skeleton className="h-64" />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={<Bell className="h-5 w-5" />} title="Nothing new" description="Exam dates from your class, new marks, and meeting requests show here." />
       ) : (
-        <div className="space-y-3">
-          {rows.map((n) => (
-            <Card
-              key={n.id}
-              className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between ${
-                n.delivery_status === "unread" ? "border-[var(--primary)]/50 bg-[var(--primary-soft)]/20" : ""
-              }`}
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={n.delivery_status === "unread" ? "teal" : "neutral"}>{n.kind.replace("_", " ")}</Badge>
-                  <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">{formatIstDateTime(n.created_at)}</span>
-                </div>
-                <h3 className="mt-1.5 text-sm font-bold">{n.title}</h3>
-                <p className="text-xs text-[var(--text-muted)]">{n.body}</p>
-                {n.deep_link && (
-                  <Link href={n.deep_link} className="mt-1.5 inline-block text-xs font-semibold text-[var(--primary)] hover:underline">
-                    Open →
-                  </Link>
+        <Card className="divide-y divide-[var(--border)] p-0">
+          {rows.map((n) => {
+            const fresh = n.delivery_status === "unread";
+            const text = (
+              <>
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  {fresh && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--primary)]"><span className="sr-only">New</span></span>}
+                  {n.title}
+                </span>
+                <span className="mt-0.5 block break-words text-sm text-[var(--text-muted)]">{n.body}</span>
+                <span className="mt-1 block text-xs text-[var(--text-muted)]">{formatIstDateTime(n.created_at)}</span>
+              </>
+            );
+            const markRead = () => fresh && void run(table().update(read()).eq("id", n.id));
+            return (
+              <div key={n.id} className={cn("flex items-start gap-1 pr-1", fresh && "bg-[var(--primary-soft)]")}>
+                {n.deep_link ? (
+                  <Link href={n.deep_link} onClick={markRead} className="min-w-0 flex-1 px-4 py-3">{text}</Link>
+                ) : (
+                  <button type="button" onClick={markRead} className={cn("min-w-0 flex-1 px-4 py-3 text-left", fresh && "cursor-pointer")}>{text}</button>
                 )}
-              </div>
-              <div className="flex items-center gap-1.5">
-                {n.delivery_status === "unread" && (
-                  <Button size="sm" variant="secondary" onClick={() => void markRead(n.id)}>Read</Button>
-                )}
-                <Button size="sm" variant="ghost" onClick={() => void snooze(n.id)} aria-label="Snooze 1 hour">
-                  <Clock className="h-3.5 w-3.5" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => void remove(n.id)} aria-label="Delete notification">
-                  <Trash2 className="h-3.5 w-3.5 text-[var(--danger)]" />
+                <Button variant="ghost" size="icon" aria-label={`Delete: ${n.title}`} onClick={() => void run(table().delete().eq("id", n.id))}>
+                  <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
-            </Card>
-          ))}
-        </div>
+            );
+          })}
+        </Card>
       )}
-    </AppShell>
+    </>
   );
 }

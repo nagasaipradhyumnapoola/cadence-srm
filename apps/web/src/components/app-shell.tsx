@@ -1,75 +1,54 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Link2,
-  CalendarClock,
-  Users,
-  Clock,
-  CalendarDays,
-  GraduationCap,
-  Compass,
-  Sparkles,
-  Bell,
-  Settings,
-  Download,
-  Sun,
-  Moon,
-  LogOut,
-  Menu,
-  X,
-  ExternalLink,
-} from "lucide-react";
+import { Bell, ExternalLink, LogOut, Moon, Search, Sun, UserRound } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { PipDock, PipAvatar } from "@/components/pip-pet";
+import { CommandPalette } from "@/components/command-palette";
+import { FocusPill } from "@/components/focus-timer";
+import { MENU_PAGES, NAV_AREAS, areaForPath, isOnPage } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui";
+import { Button, Logo } from "@/components/ui";
 
-const NAV_ITEMS = [
-  { href: "/scheduling", label: "Scheduling", icon: Link2 },
-  { href: "/meetings", label: "Meetings", icon: CalendarClock },
-  { href: "/contacts", label: "Contacts", icon: Users },
-  { href: "/availability", label: "Availability", icon: Clock },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/academics", label: "Academics", icon: GraduationCap },
-  { href: "/discover", label: "Discover", icon: Compass },
-  { href: "/assistant", label: "Ask Pip", icon: Sparkles },
-  { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+const ICON_BUTTON =
+  "relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]";
 
-const MOBILE_TABS = [
-  { href: "/scheduling", label: "Schedule", icon: Link2 },
-  { href: "/meetings", label: "Meetings", icon: CalendarClock },
-  { href: "/contacts", label: "Contacts", icon: Users },
-  { href: "/discover", label: "Discover", icon: Compass },
-  { href: "/assistant", label: "Assistant", icon: Sparkles },
-];
-
-export function AppShell({ children }: { children: React.ReactNode }) {
+/** `allowGuest` lets people read a page before they have an account. */
+export function AppShell({ children, allowGuest = false }: { children: React.ReactNode; allowGuest?: boolean }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, profile, loadingAuth, theme, toggleTheme, unreadNotifications, signOut } = useApp();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { user, profile, loadingAuth, unreadNotifications } = useApp();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const area = areaForPath(pathname);
 
-  if (!loadingAuth && !user) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement | null;
+      const typing = Boolean(el?.closest("input,textarea,select,[contenteditable=true]"));
+      if ((e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey)) {
+        e.preventDefault();
+        setPaletteOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  if (!loadingAuth && !user && !allowGuest) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] p-6 text-center">
-        <PipAvatar mood="wave" size={88} />
+        <Logo />
         <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[var(--text)]">Sign in to Cadence</h1>
         <p className="mt-2 max-w-sm text-sm text-[var(--text-muted)]">
-          Sign in to open your schedule, contacts, and study hub.
+          Your classes, tasks and meetings live here. The study library is open without an account.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/auth">
-            <Button size="lg">Sign in or Create Account</Button>
+            <Button size="lg">Sign in or create account</Button>
           </Link>
-          <Link href="/downloads">
+          <Link href="/study">
             <Button size="lg" variant="outline">
-              <Download className="h-4 w-4" />
-              Get APK & Desktop Pet
+              Browse the library
             </Button>
           </Link>
         </div>
@@ -78,201 +57,179 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh bg-[var(--bg)]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] lg:flex">
-        <div className="flex items-center justify-between px-5 py-5">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] font-mono-tabular text-sm font-black text-white dark:text-[#042f2e]">
-              C.
-            </div>
-            <div>
-              <p className="text-sm font-extrabold tracking-tight text-[var(--text)]">Cadence</p>
-              <p className="text-[10px] font-medium text-[var(--text-muted)]">SRMIST KTR</p>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle color theme"
-            className="cursor-pointer rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-        </div>
+    <div className="min-h-dvh bg-[var(--bg)]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[95] focus:rounded-lg focus:bg-[var(--surface)] focus:px-3 focus:py-2">
+        Skip to content
+      </a>
 
-        <nav className="flex-1 space-y-0.5 px-3 py-2" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const Icon = item.icon;
-            return (
+      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6 lg:h-16 lg:px-8">
+          <Link href="/today" aria-label="Cadence home" className="flex h-11 shrink-0 items-center gap-2 rounded-xl">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] font-mono-tabular text-sm font-black text-white dark:text-[#042f2e]">
+              C.
+            </span>
+            <span className="text-sm font-extrabold tracking-tight text-[var(--text)] md:hidden lg:inline">Cadence</span>
+          </Link>
+
+          <nav aria-label="Main" className="mx-auto hidden items-center gap-1 md:flex">
+            {NAV_AREAS.map((a) => (
               <Link
-                key={item.href}
-                href={item.href}
+                key={a.label}
+                href={a.pages[0].href}
+                aria-current={a === area ? "page" : undefined}
                 className={cn(
-                  "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-[var(--primary-soft)] font-semibold text-[var(--primary)]"
+                  "flex h-11 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors lg:px-4",
+                  a === area
+                    ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]"
                     : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
                 )}
               >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {item.label}
-                </span>
-                {item.href === "/notifications" && unreadNotifications > 0 && (
-                  <span className="font-mono-tabular rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold text-white">
-                    {unreadNotifications}
-                  </span>
-                )}
+                <a.icon className="hidden h-4 w-4 lg:block" />
+                {a.label}
               </Link>
-            );
-          })}
-        </nav>
+            ))}
+          </nav>
 
-        <div className="space-y-2 border-t border-[var(--border)] p-3">
-          <Link
-            href="/downloads"
-            className="flex items-center justify-between rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
-          >
-            <span className="flex items-center gap-2">
-              <Download className="h-3.5 w-3.5" />
-              Downloads
-            </span>
-          </Link>
-
-          {profile && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[var(--text)]">{profile.full_name || "Student"}</p>
-                  <p className="truncate font-mono-tabular text-[10px] text-[var(--primary)]">@{profile.handle}</p>
-                </div>
+          <div className="ml-auto flex shrink-0 items-center md:ml-0">
+            <FocusPill />
+            <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Search" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" className={ICON_BUTTON}>
+              <Search className="h-5 w-5" />
+            </button>
+            {user ? (
+              <>
                 <Link
-                  href={`/u/${profile.handle}`}
-                  target="_blank"
-                  aria-label="Open public booking page"
-                  className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+                  href="/notifications"
+                  aria-label={unreadNotifications > 0 ? `Notifications, ${unreadNotifications} unread` : "Notifications"}
+                  className={ICON_BUTTON}
                 >
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <Bell className="h-5 w-5" />
+                  {unreadNotifications > 0 && (
+                    <span className="absolute right-1 top-1 min-w-4.5 rounded-full bg-[var(--danger)] px-1 text-center text-[11px] font-bold leading-4.5 text-white dark:text-black">
+                      {unreadNotifications > 9 ? "9+" : unreadNotifications}
+                    </span>
+                  )}
                 </Link>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  void signOut().then(() => router.push("/"));
-                }}
-                className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] py-1.5 text-[11px] font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-              >
-                <LogOut className="h-3 w-3" />
-                Sign out
-              </button>
-            </div>
-          )}
+                <AccountMenu />
+              </>
+            ) : (
+              !loadingAuth && (
+                <Link href="/auth" className="ml-1">
+                  <Button size="sm">Sign in</Button>
+                </Link>
+              )
+            )}
+          </div>
         </div>
-      </aside>
 
-      {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Top Header */}
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 backdrop-blur lg:hidden">
-          <Link href="/scheduling" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] font-mono-tabular text-xs font-black text-white dark:text-[#042f2e]">
-              C.
-            </div>
-            <span className="text-sm font-extrabold tracking-tight text-[var(--text)]">Cadence</span>
-          </Link>
-          <div className="flex items-center gap-1">
-            <Link
-              href="/notifications"
-              className="relative rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-              aria-label="Notifications"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotifications > 0 && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--accent)]" />
-              )}
-            </Link>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              className="cursor-pointer rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-            >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen((v) => !v)}
-              aria-label="Open menu"
-              className="cursor-pointer rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-            >
-              {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </header>
-
-        {/* Mobile Drawer */}
-        {drawerOpen && (
-          <div className="border-b border-[var(--border)] bg-[var(--surface)] p-3 lg:hidden">
-            <div className="grid grid-cols-2 gap-1.5">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setDrawerOpen(false)}
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)]"
-                  >
-                    <Icon className="h-4 w-4 text-[var(--primary)]" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-              <Link
-                href="/downloads"
-                onClick={() => setDrawerOpen(false)}
-                className="flex items-center gap-2 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)]"
-              >
-                <Download className="h-4 w-4" />
-                APK & Pet .exe
-              </Link>
-            </div>
-          </div>
+        {area && area.pages.length > 1 && (
+          <nav aria-label={area.label} className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 [scrollbar-width:none] sm:px-5 md:justify-center lg:px-7">
+            {area.pages.map((p) => {
+              const active = isOnPage(pathname, p.href);
+              return (
+                <Link
+                  key={p.href}
+                  href={p.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex h-11 shrink-0 items-center border-b-2 px-3 text-sm font-semibold transition-colors",
+                    active ? "border-[var(--primary)] text-[var(--text)]" : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
+                  )}
+                >
+                  {p.label}
+                </Link>
+              );
+            })}
+          </nav>
         )}
+      </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:pb-12">
-          {children}
-        </main>
-      </div>
+      <main id="main" className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-16 lg:px-8 lg:py-7">
+        {children}
+      </main>
 
-      {/* Mobile Bottom Nav (5 core tabs per spec) */}
       <nav
-        aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-50 flex h-16 items-center justify-around border-t border-[var(--border)] bg-[var(--surface)]/95 px-2 backdrop-blur lg:hidden"
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-50 flex border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {MOBILE_TABS.map((tab) => {
-          const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-          const Icon = tab.icon;
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={cn(
-                "flex min-w-[56px] flex-col items-center justify-center gap-1 rounded-xl py-1 text-[10px] font-semibold transition-colors",
-                active ? "text-[var(--primary)]" : "text-[var(--text-muted)]"
-              )}
-            >
-              <Icon className="h-5 w-5" />
-              {tab.label}
-            </Link>
-          );
-        })}
+        {NAV_AREAS.map((a) => (
+          <Link
+            key={a.label}
+            href={a.pages[0].href}
+            aria-current={a === area ? "page" : undefined}
+            className={cn(
+              "flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold",
+              a === area ? "text-[var(--primary-ink)]" : "text-[var(--text-muted)]"
+            )}
+          >
+            <span className={cn("flex h-7 w-12 items-center justify-center rounded-full", a === area && "bg-[var(--primary-soft)]")}>
+              <a.icon className="h-5 w-5" />
+            </span>
+            <span className="truncate">{a.label}</span>
+          </Link>
+        ))}
       </nav>
 
-      {/* Interactive Pip Companion */}
-      <PipDock handle={profile?.handle} petName={profile?.pet_name || "Pip"} theme={profile?.pet_theme || "teal"} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </div>
+  );
+}
+
+function AccountMenu() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { profile, theme, toggleTheme, signOut } = useApp();
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const row = "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]";
+
+  return (
+    <div ref={boxRef} className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Your account" aria-expanded={open} className={ICON_BUTTON}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary-soft)] text-xs font-bold text-[var(--primary-ink)]">
+          {profile?.full_name?.trim()[0]?.toUpperCase() ?? <UserRound className="h-4 w-4" />}
+        </span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-12 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl">
+          {profile && (
+            <div className="px-3 pb-2 pt-1.5">
+              <p className="truncate text-sm font-bold text-[var(--text)]">{profile.full_name || "Student"}</p>
+              <p className="truncate text-xs text-[var(--text-muted)]">@{profile.handle}</p>
+            </div>
+          )}
+          {MENU_PAGES.filter((p) => p.href !== "/notifications").map((p) => (
+            <Link key={p.href} href={p.href} className={row}>
+              <p.icon className="h-4 w-4 text-[var(--text-muted)]" /> {p.label}
+            </Link>
+          ))}
+          {profile && (
+            <Link href={`/u/${profile.handle}`} target="_blank" className={row}>
+              <ExternalLink className="h-4 w-4 text-[var(--text-muted)]" /> My booking page
+            </Link>
+          )}
+          <button type="button" onClick={toggleTheme} className={row}>
+            {theme === "dark" ? <Sun className="h-4 w-4 text-[var(--text-muted)]" /> : <Moon className="h-4 w-4 text-[var(--text-muted)]" />}
+            {theme === "dark" ? "Light theme" : "Dark theme"}
+          </button>
+          <button type="button" onClick={() => void signOut().then(() => router.push("/"))} className={row}>
+            <LogOut className="h-4 w-4 text-[var(--text-muted)]" /> Sign out
+          </button>
+        </div>
+      )}
     </div>
   );
 }

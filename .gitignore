@@ -32,3 +32,7 @@ android-native/
 releases/
 .DS_Store
 Thumbs.db
+
+# Copied from pdfjs-dist before dev and build
+apps/web/public/pdfjs/
+*.tsbuildinfo

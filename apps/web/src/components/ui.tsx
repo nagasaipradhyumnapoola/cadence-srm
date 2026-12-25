@@ -2,6 +2,7 @@
 
 import React from "react";
 import { cn } from "@/lib/utils";
+import { useDialog } from "@/lib/use-dialog";
 import { X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -20,7 +21,7 @@ export function Button({
   const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
     primary:
       "bg-[var(--primary)] text-white dark:text-[#042f2e] hover:bg-[var(--primary-hover)] shadow-sm",
-    accent: "bg-[var(--accent)] text-white hover:opacity-90 shadow-sm",
+    accent: "bg-[var(--accent)] text-white dark:text-[#3b1e0e] hover:opacity-90 shadow-sm",
     secondary:
       "bg-[var(--surface-muted)] text-[var(--text)] hover:bg-[var(--border)]",
     outline:
@@ -29,10 +30,10 @@ export function Button({
     danger: "bg-[var(--danger)] text-white hover:opacity-90",
   };
   const sizes: Record<NonNullable<ButtonProps["size"]>, string> = {
-    sm: "h-9 px-3 text-xs rounded-lg gap-1.5",
-    md: "h-10 px-4 text-sm rounded-xl gap-2",
+    sm: "h-10 px-3 text-xs rounded-lg gap-1.5",
+    md: "h-11 px-4 text-sm rounded-xl gap-2",
     lg: "h-12 px-6 text-sm rounded-xl gap-2.5",
-    icon: "h-10 w-10 rounded-xl p-0 justify-center",
+    icon: "h-11 w-11 rounded-xl p-0 justify-center",
   };
   return (
     <button
@@ -45,6 +46,14 @@ export function Button({
       )}
       {...props}
     />
+  );
+}
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary)] font-mono-tabular text-lg font-black text-white dark:text-[#042f2e]", className)}>
+      C.
+    </span>
   );
 }
 
@@ -96,11 +105,11 @@ export function Badge({
   );
 }
 
-export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       className={cn(
-        "h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 transition-colors focus:border-[var(--primary)] focus:outline-none",
+        "h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 transition-colors focus:border-[var(--primary)] focus:outline-none",
         className
       )}
       {...props}
@@ -108,7 +117,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   );
 }
 
-export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       className={cn(
@@ -135,10 +144,12 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const boxRef = useDialog(open, onClose);
+
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -147,12 +158,14 @@ export function Modal({
             className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
           />
           <motion.div
+            ref={boxRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: "spring", stiffness: 360, damping: 28 }}
             className={cn(
-              "relative z-10 max-h-[88dvh] w-full overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl",
+              "relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-[var(--border)] bg-[var(--surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl outline-none sm:rounded-2xl sm:p-6",
               maxWidth
             )}
           >
@@ -165,7 +178,7 @@ export function Modal({
                 type="button"
                 aria-label="Close modal"
                 onClick={onClose}
-                className="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -218,7 +231,7 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+      <div className="min-w-0">
         {eyebrow && (
           <p className="mb-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--primary)]">
             {eyebrow}
@@ -227,7 +240,7 @@ export function PageHeader({
         <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 max-w-2xl text-sm text-[var(--text-muted)]">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{actions}</div>}
     </div>
   );
 }

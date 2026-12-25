@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, MapPin, Download, AlertTriangle } from "lucide-react";
 import { getTodayIsoIST } from "@cadence/shared";
 import { Button, Card, Badge, Input, Textarea } from "@/components/ui";
-import { PipAvatar } from "@/components/pip-pet";
 import { formatIstDateTime } from "@/lib/utils";
 import { generateIcsEvent } from "@/lib/ics";
 
@@ -30,7 +29,7 @@ export default function BookEventTypePage({
 
   const [dateIso, setDateIso] = useState(() => getTodayIsoIST(new Date(Date.now() + 86400000)));
   const [data, setData] = useState<{
-    profile: { full_name: string; handle: string; pet_theme: string };
+    profile: { full_name: string; handle: string };
     selected_event_type: {
       title: string;
       description: string;
@@ -127,7 +126,6 @@ export default function BookEventTypePage({
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] p-4">
         <Card className="w-full max-w-md p-8 text-center">
-          <PipAvatar mood="happy" size={76} />
           <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="h-4 w-4" /> Confirmed
           </div>
@@ -161,13 +159,12 @@ export default function BookEventTypePage({
   return (
     <div className="min-h-dvh bg-[var(--bg)] px-4 py-10">
       <div className="mx-auto max-w-4xl">
-        <Link href={`/u/${handle}`} className="mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
+        <Link href={`/u/${handle}`} className="mb-3 -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to @{handle}
         </Link>
 
         <div className="grid gap-6 md:grid-cols-12">
           <Card className="p-6 md:col-span-5">
-            <PipAvatar mood="idle" theme={data?.profile?.pet_theme || "teal"} size={56} />
             <p className="mt-3 font-mono-tabular text-xs font-semibold text-[var(--primary)]">
               {data?.profile?.full_name || `@${handle}`}
             </p>
@@ -197,6 +194,7 @@ export default function BookEventTypePage({
               <h2 className="text-base font-bold">Select a date & time (IST)</h2>
               <Input
                 type="date"
+                aria-label="Date"
                 value={dateIso}
                 onChange={(e) => setDateIso(e.target.value)}
                 className="w-44"
@@ -215,7 +213,7 @@ export default function BookEventTypePage({
               <div className="mt-4 space-y-4">
                 <div>
                   <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
-                    Confirmed Free ({freeSlots.length})
+                    Free times
                   </p>
                   {freeSlots.length === 0 ? (
                     <p className="rounded-xl bg-[var(--surface-muted)] p-4 text-xs text-[var(--text-muted)]">
@@ -258,7 +256,7 @@ export default function BookEventTypePage({
               </div>
             ) : (
               <form onSubmit={confirmBooking} className="mt-4 space-y-4">
-                <div className="flex items-center justify-between rounded-xl bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--primary)]">
+                <div className="flex items-center justify-between rounded-xl bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--primary-ink)]">
                   <span>Selected: {dateIso} · {selectedSlot.local_start}–{selectedSlot.local_end} IST</span>
                   <button
                     type="button"
