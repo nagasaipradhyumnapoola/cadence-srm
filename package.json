@@ -1,0 +1,21 @@
+{
+  "name": "cadence-srm",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Cadence — Agentic Student Scheduling, Contacts & Academic Productivity Platform (SRMIST KTR)",
+  "workspaces": [
+    "packages/*",
+    "apps/web",
+    "apps/mobile"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@cadence/web",
+    "build": "npm run build --workspace=@cadence/shared && npm run build --workspace=@cadence/web",
+    "test": "npm run test --workspace=@cadence/shared && npm run test --workspace=@cadence/web",
+    "lint": "npm run lint --workspace=@cadence/web",
+    "typecheck": "npm run typecheck --workspace=@cadence/shared && npm run typecheck --workspace=@cadence/web"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

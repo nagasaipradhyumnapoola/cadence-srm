@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #fafaf7;
+  --surface: #ffffff;
+  --surface-muted: #f2f1eb;
+  --border: #e5e3d8;
+  --text: #111618;
+  --text-muted: #556066;
+  --primary: #0d9488;
+  --primary-hover: #0f766e;
+  --primary-soft: #ccfbf1;
+  --primary-ink: #042f2e;
+  --accent: #ea580c;
+  --accent-soft: #ffedd5;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --success: #059669;
+  --unknown: #64748b;
+  --radius: 14px;
+}
+
+.dark {
+  --bg: #0b0e10;
+  --surface: #12171a;
+  --surface-muted: #192024;
+  --border: #232d33;
+  --text: #f3f5f4;
+  --text-muted: #92a0a8;
+  --primary: #2dd4bf;
+  --primary-hover: #14b8a6;
+  --primary-soft: #0b3532;
+  --primary-ink: #ccfbf1;
+  --accent: #fb923c;
+  --accent-soft: #3b1e0e;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --success: #34d399;
+  --unknown: #94a3b8;
+}
+
+* {
+  border-color: var(--border);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.unknown-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    color-mix(in srgb, var(--unknown) 14%, transparent) 6px,
+    color-mix(in srgb, var(--unknown) 14%, transparent) 12px
+  );
+}
+
+.grid-backdrop {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Smooth focus visibility */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

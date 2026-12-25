@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Cadence SRM",
+    "slug": "cadence-srm",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "cadence",
+    "splash": {
+      "backgroundColor": "#0D9488"
+    },
+    "android": {
+      "package": "in.edu.srmist.cadence",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0D9488"
+      },
+      "permissions": [
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "RECEIVE_BOOT_COMPLETED",
+        "SCHEDULE_EXACT_ALARM"
+      ]
+    },
+    "extra": {
+      "apiUrl": "https://cadence-srm.vercel.app"
+    }
+  }
+}
