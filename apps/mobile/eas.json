@@ -9,7 +9,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://cadence-srm.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://web-mrud.vercel.app"
       }
     },
     "production": {
@@ -17,7 +17,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://cadence-srm.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://web-mrud.vercel.app"
       }
     }
   }

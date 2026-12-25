@@ -6,6 +6,7 @@ import { ArrowRight, CalendarDays, MapPin, Upload } from "lucide-react";
 import { getTodayIsoIST, parseQuickTask, type DerivedClassSession } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { AttendanceItem, type AttendanceRow } from "@/components/attendance";
+import { InBrowser } from "@/components/in-browser";
 import { useApp } from "@/components/providers";
 import { TaskItem, dueLabel } from "@/components/task-item";
 import { Button, Card, Input, PageHeader, Skeleton } from "@/components/ui";
@@ -40,7 +41,9 @@ interface Update {
 export default function TodayPage() {
   return (
     <AppShell>
-      <Today />
+      <InBrowser>
+        <Today />
+      </InBrowser>
     </AppShell>
   );
 }

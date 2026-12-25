@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { getTodayIsoIST, type DerivedClassSession } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
+import { InBrowser } from "@/components/in-browser";
 import { useApp } from "@/components/providers";
 import { Button, Card, Input, Modal, PageHeader, Skeleton } from "@/components/ui";
 import { examTime, useClassExams } from "@/lib/class-exams";
@@ -74,7 +75,9 @@ const codeOf = (c: DerivedClassSession) => c.course_code.split(" / ")[0];
 export default function CalendarPage() {
   return (
     <AppShell>
-      <Calendar />
+      <InBrowser>
+        <Calendar />
+      </InBrowser>
     </AppShell>
   );
 }

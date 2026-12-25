@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import * as Notifications from "expo-notifications";
 
-const APP_URL = process.env.EXPO_PUBLIC_API_URL || "https://cadence-srm.vercel.app";
+const APP_URL = process.env.EXPO_PUBLIC_API_URL || "https://web-mrud.vercel.app";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({

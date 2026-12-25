@@ -29,7 +29,7 @@ Generated: **2026-12-25 (Asia/Kolkata)**
   - `Cadence-Pip-Desktop-v1.0.0.exe`: Compiled via Rust 1.97 + Tauri v2 (`release [optimized]`), 11.16 MB (`SHA-256: 635167234a56e1fbab606d5e1535bf0166e4037b6fbc14918f3b9ee765438188`), live HTTP downloadable from GitHub Releases CDN.
 - **Not Yet Executed (Honest Disclosure)**:
   - **Public Vercel Production URL**: Blocked on Vercel project-creation authorization (`403 forbidden` on MCP token / local CLI logged out).
-  - **Physical Android Device / Emulator Install & Launch + Push Delivery**: Not yet installed on a connected phone (`adb`) — and the APK & `.exe` currently point at `https://cadence-srm.vercel.app` (confirm/update once Vercel assigns the exact production URL).
+  - **Physical Android Device / Emulator Install & Launch + Push Delivery**: Not yet installed on a connected phone (`adb`) — and the APK & `.exe` point at `https://web-mrud.vercel.app`.
   - **Authenticated Live Academia Portal Refresh**: Not triggered from the cloud (requires user's local Windows DPAPI vault via `scripts/academia_sync_bridge.py`).
 
 ## 3. Security Advisor Notes (`supabase_mcp get_advisors`)

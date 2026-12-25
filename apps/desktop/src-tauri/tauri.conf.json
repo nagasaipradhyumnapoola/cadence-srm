@@ -11,7 +11,7 @@
       {
         "label": "main",
         "title": "Cadence",
-        "url": "https://cadence-srm.vercel.app/today",
+        "url": "https://web-mrud.vercel.app/today",
         "width": 1240,
         "height": 820,
         "minWidth": 380,
