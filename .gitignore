@@ -24,5 +24,7 @@ __pycache__/
 *.pyc
 test-results/
 playwright-report/
+academia_snapshot.json
+*.private.json
 .DS_Store
 Thumbs.db

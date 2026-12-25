@@ -28,7 +28,8 @@ export default function AcademicsPage() {
   const [tab, setTab] = useState<Tab>("overview");
 
   const [resources, setResources] = useState<Array<{ id: string; title: string; platform: string; url: string; resource_type: string; regulation: string | null; description: string | null }>>([]);
-  const [enrollments, setEnrollments] = useState<Array<{ id: string; course_code: string; course_title: string; slot_label: string; room: string | null; term: string }>>([]);
+  const [enrollments, setEnrollments] = useState<Array<{ id: string; course_code: string; course_title: string; slot_label: string; room: string | null; term: string; faculty_name?: string | null; credits?: number | null }>>([]);
+  const [acadRecords, setAcadRecords] = useState<Array<{ id: string; record_type: string; course_code: string | null; title: string; metric_value: number | null; metric_max: number | null; percentage: number | null; grade: string | null; exam_date: string | null; start_time: string | null; hall: string | null }>>([]);
   const [plans, setPlans] = useState<Array<{ id: string; course_code: string; recommended_topic: string; reason: string; duration_minutes: number; proposed_starts_at: string | null; proposed_ends_at: string | null; status: string }>>([]);
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentOutput, setAgentOutput] = useState<{ recommendation: string; steps: Array<{ label: string; status: string; detail: string }> } | null>(null);
@@ -68,12 +69,14 @@ export default function AcademicsPage() {
     setCatalogSummary(catRes);
 
     if (user) {
-      const [enrQ, plQ] = await Promise.all([
+      const [enrQ, plQ, recQ] = await Promise.all([
         supabase.from("student_enrollments").select("*").eq("user_id", user.id).eq("is_active", true),
         supabase.from("study_plans").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(8),
+        supabase.from("student_academic_records").select("*").eq("user_id", user.id).order("record_type"),
       ]);
       setEnrollments((enrQ.data ?? []) as typeof enrollments);
       setPlans((plQ.data ?? []) as typeof plans);
+      setAcadRecords((recQ.data ?? []) as typeof acadRecords);
     }
   }, [supabase, user]);
 
@@ -252,15 +255,17 @@ export default function AcademicsPage() {
               </h2>
               {enrollments.length === 0 ? (
                 <p className="mt-3 text-xs text-[var(--text-muted)]">
-                  No personal enrollments imported yet. Run <code className="rounded bg-[var(--surface-muted)] px-1">scripts/academia_sync_bridge.py</code> locally and paste the sanitized JSON using <strong>Import Academia Snapshot</strong>. Zero passwords are ever stored here.
+                  No personal enrollments imported yet. Go to <strong>Settings → Auto-Fill from Academia</strong> (1-click locally) or upload <code className="rounded bg-[var(--surface-muted)] px-1">academia_snapshot.json</code>. Zero passwords are ever stored here.
                 </p>
               ) : (
                 <div className="mt-3 space-y-2">
                   {enrollments.map((e) => (
-                    <div key={e.id} className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-2 text-xs">
-                      <div>
-                        <p className="font-bold">{e.course_code} · {e.course_title}</p>
-                        <p className="font-mono-tabular text-[var(--text-muted)]">Slot {e.slot_label} {e.room ? `· ${e.room}` : ""}</p>
+                    <div key={e.id} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-bold">{e.course_code} · {e.course_title}</p>
+                        <p className="font-mono-tabular text-[var(--text-muted)]">
+                          Slot {e.slot_label} {e.credits ? `· ${e.credits} cr` : ""} {e.faculty_name ? `· ${e.faculty_name}` : ""}
+                        </p>
                       </div>
                       <Badge tone="teal">{e.term}</Badge>
                     </div>
@@ -293,6 +298,50 @@ export default function AcademicsPage() {
               </div>
             </Card>
           </div>
+
+          {acadRecords.length > 0 && (
+            <div className="grid gap-6 md:grid-cols-3">
+              <Card>
+                <h3 className="mb-3 text-sm font-extrabold">eVarsity Internal Marks ({acadRecords.filter((r) => r.record_type === "marks").length})</h3>
+                <div className="space-y-1.5 text-xs">
+                  {acadRecords.filter((r) => r.record_type === "marks").map((r) => (
+                    <div key={r.id} className="flex items-center justify-between rounded-lg bg-[var(--bg)] px-2.5 py-1.5">
+                      <span className="truncate pr-2 font-medium">{r.course_code} · {r.title}</span>
+                      <Badge tone={typeof r.percentage === "number" && r.percentage >= 70 ? "green" : "amber"}>
+                        {r.metric_value}/{r.metric_max}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+
+              <Card>
+                <h3 className="mb-3 text-sm font-extrabold">eVarsity Exam Listings ({acadRecords.filter((r) => r.record_type === "exam").length})</h3>
+                <div className="space-y-1.5 text-xs">
+                  {acadRecords.filter((r) => r.record_type === "exam").map((r) => (
+                    <div key={r.id} className="rounded-lg bg-[var(--bg)] px-2.5 py-1.5">
+                      <p className="truncate font-semibold">{r.course_code} · {r.title}</p>
+                      <p className="font-mono-tabular text-[10px] text-[var(--text-muted)]">
+                        {r.exam_date ? `${r.exam_date} ${r.start_time || ""}` : "Date not published in report"} {r.hall ? `· Hall ${r.hall}` : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+
+              <Card>
+                <h3 className="mb-3 text-sm font-extrabold">Course Status History ({acadRecords.filter((r) => r.record_type === "course_status").length})</h3>
+                <div className="max-h-60 space-y-1.5 overflow-y-auto text-xs">
+                  {acadRecords.filter((r) => r.record_type === "course_status").map((r) => (
+                    <div key={r.id} className="flex items-center justify-between rounded-lg bg-[var(--bg)] px-2.5 py-1.5">
+                      <span className="truncate pr-2 font-medium">{r.course_code} · {r.title}</span>
+                      <Badge tone={r.grade ? "teal" : "neutral"}>{r.grade || "Ongoing"}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </div>
+          )}
         </div>
       )}
 
