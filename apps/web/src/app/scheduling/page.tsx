@@ -169,9 +169,8 @@ export default function SchedulingPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Scheduling"
-        title="Scheduling Links"
-        subtitle="Create shareable 1:1, group, and one-time links that automatically stay clear of your classes."
+        title="Scheduling"
+        subtitle="Shareable booking links."
         actions={
           <>
             {profile && (

@@ -59,8 +59,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] p-6 text-center">
         <PipAvatar mood="wave" size={88} />
         <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[var(--text)]">Sign in to Cadence</h1>
-        <p className="mt-2 max-w-md text-sm text-[var(--text-muted)]">
-          Manage your booking links, meetings, contacts, class-aware schedule, and study hub.
+        <p className="mt-2 max-w-sm text-sm text-[var(--text-muted)]">
+          Sign in to open your schedule, contacts, and study hub.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/auth">
@@ -133,13 +133,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="space-y-2 border-t border-[var(--border)] p-3">
           <Link
             href="/downloads"
-            className="flex items-center justify-between rounded-xl bg-[var(--accent-soft)] px-3 py-2.5 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
+            className="flex items-center justify-between rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
           >
             <span className="flex items-center gap-2">
-              <Download className="h-4 w-4" />
-              APK & Desktop Pet
+              <Download className="h-3.5 w-3.5" />
+              Downloads
             </span>
-            <span className="font-mono-tabular text-[10px]">.exe / .apk</span>
           </Link>
 
           {profile && (

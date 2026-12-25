@@ -72,9 +72,8 @@ export default function NotificationsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Inbox"
         title="Notifications"
-        subtitle="Bookings, schedule changes, follow-ups, and study reminders — updated live across your devices."
+        subtitle="Updates across your devices."
         actions={
           <Button variant="outline" onClick={() => void markAllRead()}>
             <CheckCheck className="h-4 w-4" /> Mark All Read

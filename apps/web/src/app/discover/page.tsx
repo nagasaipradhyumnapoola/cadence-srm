@@ -114,9 +114,8 @@ export default function DiscoverPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Discover"
-        title="Campus & Chennai Events"
-        subtitle="Hackathons, workshops, conferences, and fests around SRM KTR and Chennai."
+        title="Discover"
+        subtitle="SRM KTR & Chennai events."
         actions={
           <Button variant="accent" onClick={() => void runDiscoveryAgent()} disabled={agentBusy}>
             <Sparkles className="h-4 w-4" /> {agentBusy ? "Refreshing..." : "Refresh Events"}

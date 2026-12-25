@@ -309,9 +309,8 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Settings"
         title="Settings"
-        subtitle="Connect your SRM Academia & Student Portal to keep your profile, classes, marks, and exams updated automatically."
+        subtitle="Portal sync, profile, and Pip."
       />
 
       {/* Direct SRM Academia & Student Portal Connection */}
@@ -342,10 +341,10 @@ export default function SettingsPage() {
               )}
             </div>
             <h2 className="mt-2 text-lg font-extrabold text-[var(--text)]">
-              SRM Academia & Student Portal
+              SRM Portal
             </h2>
-            <p className="mt-1 max-w-2xl text-xs text-[var(--text-muted)]">
-              Sign in once to pull your courses, timetable, day orders, internal marks, exams, and profile details automatically — and watch for changes continuously while you&apos;re logged in.
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Syncs classes, marks, exams, and profile automatically.
             </p>
           </div>
 
@@ -442,7 +441,7 @@ export default function SettingsPage() {
               checked={portalForm.remember_until_logout}
               onChange={(e) => setPortalForm({ ...portalForm, remember_until_logout: e.target.checked })}
             />
-            Remember my login until I log out (automatically cleared on sign-out)
+            Remember until sign-out
           </label>
           <input
             ref={fileRef}
@@ -566,7 +565,7 @@ export default function SettingsPage() {
           <Card className="flex items-start gap-2.5 text-xs text-[var(--text-muted)]">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
             <span>
-              Your portal login stays strictly private to your account, is kept only until you sign out, and is cleared automatically on logout.
+              Your portal login stays private and clears automatically on sign-out.
             </span>
           </Card>
         </div>

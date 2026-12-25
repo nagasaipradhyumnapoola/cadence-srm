@@ -34,8 +34,7 @@ export default function AssistantPage() {
     {
       id: "welcome",
       role: "assistant",
-      content:
-        "Hey! I'm **Pip**. Ask me about day orders, semester dates, upcoming Chennai events, your classes, marks, or study notes and past papers.",
+      content: "Hey! I'm Pip. Ask me anything about your schedule, day order, events, notes, or papers.",
     },
   ]);
 
@@ -74,9 +73,8 @@ export default function AssistantPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Assistant"
         title="Ask Pip"
-        subtitle="Instant answers about your schedule, day orders, courses, campus events, notes, and past papers."
+        subtitle="Instant answers about campus & your schedule."
       />
 
       <div className="mb-4 flex flex-wrap gap-2">

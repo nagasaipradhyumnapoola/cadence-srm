@@ -77,7 +77,7 @@ export default function AuthPage() {
             {mode === "signin" ? "Sign in to Cadence" : "Create your Cadence account"}
           </h1>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Your schedule, contacts, and campus life — synced across all your devices.
+            Synced across web, phone, and desktop.
           </p>
         </div>
 

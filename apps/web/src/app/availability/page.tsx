@@ -83,9 +83,8 @@ export default function AvailabilityPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Availability"
         title="Availability"
-        subtitle="Set when you prefer to meet. Your classes, exams, and protected study blocks are factored in automatically."
+        subtitle="Preferred hours around your classes."
       />
 
       <div className="grid gap-6 lg:grid-cols-12">

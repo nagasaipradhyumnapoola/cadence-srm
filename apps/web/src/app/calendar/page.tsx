@@ -133,9 +133,8 @@ export default function CalendarPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Calendar"
-        title="Calendar & Planner"
-        subtitle="SRM day orders and holidays alongside your personal plans, study blocks, and class attendance log."
+        title="Calendar"
+        subtitle="Day orders, classes, and plans."
         actions={
           <>
             <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-40" />

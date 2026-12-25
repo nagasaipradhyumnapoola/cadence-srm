@@ -156,9 +156,8 @@ export default function MeetingsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Meetings"
         title="Meetings"
-        subtitle="Manage upcoming syncs, notes, accept/decline responses, rescheduling, and group availability coordination."
+        subtitle="Upcoming, past, and group availability."
         actions={
           <>
             <Button variant="outline" onClick={() => setGroupOpen(true)}>

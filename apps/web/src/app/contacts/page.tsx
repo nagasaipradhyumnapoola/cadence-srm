@@ -176,9 +176,8 @@ export default function ContactsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Contacts"
         title="Contacts"
-        subtitle="Everyone you study, build, and meet with — classmates, teammates, faculty, clubs, and mentors."
+        subtitle="People you study and meet with."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" /> Add Contact

@@ -334,9 +334,8 @@ export default function AcademicsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Academics"
-        title="Academics & Study Hub"
-        subtitle="Your live courses, marks, exams, semester-wise notes, past papers, and calculators — all inside Cadence."
+        title="Academics"
+        subtitle="Courses, notes, papers, and tools."
         actions={
           <>
             <Button variant="outline" onClick={() => void syncFromPortal()} disabled={syncing}>
@@ -351,11 +350,11 @@ export default function AcademicsPage() {
 
       <div className="mb-6 flex flex-wrap gap-2 border-b border-[var(--border)] pb-2">
         {[
-          { id: "overview", label: "My Courses & Marks" },
-          { id: "studyhub", label: "Study Hub (Sem 1–8)" },
-          { id: "pyq", label: `PYQ Library (${pyqMeta.total_indexed.toLocaleString()})` },
-          { id: "tools", label: "GPA & Attendance" },
-          { id: "curriculum", label: "Curriculum & Updates" },
+          { id: "overview", label: "Courses" },
+          { id: "studyhub", label: "Study Hub" },
+          { id: "pyq", label: "PYQs" },
+          { id: "tools", label: "Tools" },
+          { id: "curriculum", label: "Curriculum" },
         ].map((t) => (
           <button
             key={t.id}
