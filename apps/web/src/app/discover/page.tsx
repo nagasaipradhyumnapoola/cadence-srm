@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Compass, Sparkles, MapPin, Calendar, ExternalLink, Bookmark, CalendarPlus, CheckCircle2 } from "lucide-react";
+import { Compass, Sparkles, MapPin, Calendar, ExternalLink, Bookmark, CalendarPlus } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
@@ -114,27 +114,20 @@ export default function DiscoverPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 4 · AI Agent 1"
-        title="Discover Campus & Chennai Events"
-        subtitle="Verified hackathons, workshops, conferences & fests from 17 official SRMIST, club, IITM, Devfolio & Unstop sources."
+        eyebrow="Discover"
+        title="Campus & Chennai Events"
+        subtitle="Hackathons, workshops, conferences, and fests around SRM KTR and Chennai."
         actions={
           <Button variant="accent" onClick={() => void runDiscoveryAgent()} disabled={agentBusy}>
-            <Sparkles className="h-4 w-4" /> {agentBusy ? "Scanning sources..." : "Run Discovery Agent"}
+            <Sparkles className="h-4 w-4" /> {agentBusy ? "Refreshing..." : "Refresh Events"}
           </Button>
         }
       />
 
       {agentBrief && (
         <Card className="mb-6 border-[var(--accent)]/40 bg-[var(--accent-soft)]/30">
-          <Badge tone="amber">Live Event Discovery Run</Badge>
+          <Badge tone="amber">Latest Update</Badge>
           <p className="mt-2 text-sm text-[var(--text)]">{agentBrief.summary}</p>
-          <div className="mt-3 flex flex-wrap gap-3 text-xs text-[var(--text-muted)]">
-            {agentBrief.steps.map((s, i) => (
-              <span key={i} className="flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" /> {s.label}: {s.detail}
-              </span>
-            ))}
-          </div>
         </Card>
       )}
 

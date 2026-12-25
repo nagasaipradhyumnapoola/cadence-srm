@@ -176,9 +176,9 @@ export default function ContactsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 2 · Student Relationship Records"
+        eyebrow="Contacts"
         title="Contacts"
-        subtitle="Your personal directory of classmates, teammates, faculty, clubs & mentors — zero scraped private directories."
+        subtitle="Everyone you study, build, and meet with — classmates, teammates, faculty, clubs, and mentors."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" /> Add Contact
@@ -283,11 +283,11 @@ export default function ContactsPage() {
         </div>
       )}
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Student / Faculty Contact" description="Only store contact details voluntarily provided by you or authorized bookings.">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Contact" description="Contacts are saved privately to your account.">
         <form onSubmit={createContact} className="space-y-3.5">
           <div>
             <label className="mb-1 block text-xs font-semibold">Full Name *</label>
-            <Input required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Dr. S. Kavitha / Kavin R" />
+            <Input required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Full name" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

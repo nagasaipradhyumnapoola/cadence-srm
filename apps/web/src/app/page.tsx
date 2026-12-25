@@ -27,8 +27,7 @@ interface LiveStats {
   today_ist: string;
   today_status: string;
   database?: { calendar_rows: number; verified_events: number };
-  pyq_api?: { ok: boolean };
-  llm?: { reachable: boolean; modelCount?: number };
+  pyq_api?: { ok: boolean; indexed_courses?: number };
 }
 
 export default function LandingPage() {
@@ -89,13 +88,10 @@ export default function LandingPage() {
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <Badge tone="amber">
                 <Sparkles className="h-3 w-3" />
-                Live Day Order · {live?.day_order ? `DO ${live.day_order}` : live?.today_status === "holiday" ? "Holiday" : "2026–27 Verified"}
-              </Badge>
-              <Badge tone="neutral">
-                {live?.database?.calendar_rows ?? 365} dates synced
+                {live?.day_order ? `Today · Day Order ${live.day_order}` : live?.today_status === "holiday" ? "Today · Holiday" : "SRMIST KTR 2026–27"}
               </Badge>
               <Badge tone="green">
-                PYQ API {live?.pyq_api?.ok ? "Online" : "Ready"}
+                {live?.pyq_api?.indexed_courses ? `${live.pyq_api.indexed_courses.toLocaleString()} Courses Indexed` : "Study Hub Built In"}
               </Badge>
             </div>
 
@@ -103,7 +99,7 @@ export default function LandingPage() {
               Sync people, <span className="text-[var(--primary)]">day orders</span>, and campus life.
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
-              Meet <strong>Cadence</strong> — a student-first scheduling, contacts, and availability platform built for SRMIST Kattankulathur. Share smart booking links that respect your classes, coordinate teammates, and bring <strong>Pip</strong> everywhere on Web, Android APK, and Windows desktop.
+              Meet <strong>Cadence</strong> — scheduling, contacts, campus events, notes, and past papers built for SRMIST Kattankulathur. Share smart booking links that respect your classes, and bring <strong>Pip</strong> everywhere on web, Android, and Windows.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -116,25 +112,25 @@ export default function LandingPage() {
               <Link href="/downloads">
                 <Button size="lg" variant="outline">
                   <Download className="h-4 w-4 text-[var(--accent)]" />
-                  Download APK & Desktop Pet
+                  Download App & Desktop Pet
                 </Button>
               </Link>
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-5 text-xs font-medium text-[var(--text-muted)]">
               <span className="flex items-center gap-1.5">
-                <Smartphone className="h-4 w-4 text-[var(--primary)]" /> Native Android APK
+                <Smartphone className="h-4 w-4 text-[var(--primary)]" /> Android App
               </span>
               <span className="flex items-center gap-1.5">
-                <Monitor className="h-4 w-4 text-[var(--accent)]" /> Windows .exe + Floating Pet
+                <Monitor className="h-4 w-4 text-[var(--accent)]" /> Windows App + Floating Pet
               </span>
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-[var(--success)]" /> Atomic DB double-booking lock
+                <ShieldCheck className="h-4 w-4 text-[var(--success)]" /> Automatic conflict protection
               </span>
             </div>
           </motion.div>
 
-          {/* Interactive Hero Preview Card featuring Pip */}
+          {/* Live Hero Summary Card featuring Pip */}
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -148,7 +144,7 @@ export default function LandingPage() {
                   <div>
                     <p className="text-sm font-extrabold text-[var(--text)]">Pip · Campus Companion</p>
                     <p className="font-mono-tabular text-[11px] text-[var(--primary)]">
-                      {live?.today_ist ?? "Asia/Kolkata"} · {live?.day_order ? `Day Order ${live.day_order}` : "Ready"}
+                      {live?.today_ist ?? "SRMIST KTR"} · {live?.day_order ? `Day Order ${live.day_order}` : live?.today_status === "holiday" ? "Holiday" : "Ready"}
                     </p>
                   </div>
                 </div>
@@ -159,29 +155,31 @@ export default function LandingPage() {
 
               <div className="mt-4 space-y-2.5">
                 <div className="flex items-center justify-between rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs">
-                  <span className="font-semibold">15 Min Campus Sync</span>
-                  <Badge tone="green">Free 5:00 PM</Badge>
+                  <span className="font-semibold">Academic Calendar</span>
+                  <Badge tone="teal">{live?.database?.calendar_rows ? `${live.database.calendar_rows} days` : "2026–27"}</Badge>
                 </div>
                 <div className="flex items-center justify-between rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs">
-                  <span className="font-semibold">Morning Class Slot</span>
-                  <Badge tone="amber">Busy · Academic</Badge>
+                  <span className="font-semibold">PYQ & Notes Library</span>
+                  <Badge tone="green">Open in app</Badge>
                 </div>
-                <div className="unknown-hatch flex items-center justify-between rounded-xl border border-dashed border-[var(--unknown)]/50 px-3.5 py-2.5 text-xs">
-                  <span className="font-semibold text-[var(--text-muted)]">Unverified Section Hour</span>
-                  <Badge tone="unknown">Unknown</Badge>
+                <div className="flex items-center justify-between rounded-xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs">
+                  <span className="font-semibold">SRM Portal Sync</span>
+                  <Badge tone="amber">Real-time</Badge>
                 </div>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[var(--border)] pt-4 text-center">
                 <div className="rounded-xl bg-[var(--bg)] p-2.5">
                   <p className="font-mono-tabular text-lg font-extrabold text-[var(--primary)]">
-                    {live?.database?.verified_events ?? 11}
+                    {live?.database?.verified_events ?? "—"}
                   </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">Verified Events</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">Upcoming Events</p>
                 </div>
                 <div className="rounded-xl bg-[var(--bg)] p-2.5">
-                  <p className="font-mono-tabular text-lg font-extrabold text-[var(--accent)]">17</p>
-                  <p className="text-[11px] text-[var(--text-muted)]">Live Sources</p>
+                  <p className="font-mono-tabular text-lg font-extrabold text-[var(--accent)]">
+                    {live?.pyq_api?.indexed_courses ? live.pyq_api.indexed_courses.toLocaleString() : "—"}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">PYQ Courses</p>
                 </div>
               </div>
             </div>
@@ -205,25 +203,25 @@ export default function LandingPage() {
             {
               icon: CalendarClock,
               title: "Smart Scheduling",
-              desc: "1:1, group, recurring & one-time links with QR codes, buffers, notice limits & atomic DB double-booking protection.",
+              desc: "1:1, group, recurring & one-time links with QR codes, buffers, and automatic conflict protection.",
               href: "/scheduling",
             },
             {
               icon: Users,
               title: "Student Contacts",
-              desc: "Profiles for teammates, faculty, friends & clubs with notes, meeting history, follow-up reminders & in-app messaging.",
+              desc: "Profiles for teammates, faculty, friends & clubs with notes, meeting history, follow-ups & messaging.",
               href: "/contacts",
             },
             {
               icon: Compass,
               title: "Event Discovery",
-              desc: "Verified SRM KTR & Chennai hackathons, workshops and fests from 17 official & community sources — updated daily.",
+              desc: "SRM KTR & Chennai hackathons, workshops, conferences and fests — refreshed daily.",
               href: "/discover",
             },
             {
               icon: GraduationCap,
-              title: "Academic Intelligence",
-              desc: "Reconciled 2026–27 day orders, live SRM PYQ topic coverage, attendance watch & study-session proposals.",
+              title: "Study & Academics",
+              desc: "Live portal sync, day orders, semester notes, in-app past papers, GPA & attendance tools.",
               href: "/academics",
             },
           ].map((f, i) => {
@@ -267,7 +265,7 @@ export default function LandingPage() {
                 Take Pip to your phone & desktop
               </h2>
               <p className="mt-1 max-w-lg text-sm text-[var(--text-muted)]">
-                Download the native Android APK for local class alerts, or the lightweight Windows .exe featuring an always-on-top draggable desktop pet with global quick-ask.
+                Download the Android app for class reminders on the go, or the lightweight Windows desktop app with a floating companion pet right on your screen.
               </p>
             </div>
           </div>

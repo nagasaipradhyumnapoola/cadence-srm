@@ -113,7 +113,7 @@ export default function MeetingsPage() {
     });
     if (error) {
       toast(
-        error.code === "23P01" ? "Slot conflict prevented by database lock!" : "Could not schedule meeting",
+        error.code === "23P01" ? "That time slot is already booked." : "Could not schedule meeting",
         "error",
         error.message
       );
@@ -156,7 +156,7 @@ export default function MeetingsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 2 · Meetings"
+        eyebrow="Meetings"
         title="Meetings"
         subtitle="Manage upcoming syncs, notes, accept/decline responses, rescheduling, and group availability coordination."
         actions={
@@ -250,20 +250,20 @@ export default function MeetingsPage() {
         </div>
       )}
 
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="Schedule a Meeting" description="Protected by PostgreSQL exclusion locks so overlapping 1:1 bookings are impossible.">
+      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="Schedule a Meeting" description="Overlapping bookings are automatically blocked.">
         <form onSubmit={createMeeting} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-semibold">Meeting Title *</label>
-            <Input required value={newMtg.title} onChange={(e) => setNewMtg({ ...newMtg, title: e.target.value })} placeholder="DBMS Mini-Project Review" />
+            <Input required value={newMtg.title} onChange={(e) => setNewMtg({ ...newMtg, title: e.target.value })} placeholder="Project Review" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-semibold">Participant Name</label>
-              <Input value={newMtg.guest_name} onChange={(e) => setNewMtg({ ...newMtg, guest_name: e.target.value })} placeholder="Riya Verma" />
+              <Input value={newMtg.guest_name} onChange={(e) => setNewMtg({ ...newMtg, guest_name: e.target.value })} placeholder="Classmate or teammate" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold">Participant Email</label>
-              <Input type="email" value={newMtg.guest_email} onChange={(e) => setNewMtg({ ...newMtg, guest_email: e.target.value })} placeholder="riya@srmist.edu.in" />
+              <Input type="email" value={newMtg.guest_email} onChange={(e) => setNewMtg({ ...newMtg, guest_email: e.target.value })} placeholder="name@srmist.edu.in" />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
@@ -311,7 +311,7 @@ export default function MeetingsPage() {
         <form onSubmit={findGroupMutual} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-semibold">Teammate Handles (comma-separated)</label>
-            <Input required value={groupHandles} onChange={(e) => setGroupHandles(e.target.value)} placeholder="aarav, riya-cse, kavin" />
+            <Input required value={groupHandles} onChange={(e) => setGroupHandles(e.target.value)} placeholder="handle1, handle2" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold">Date (IST)</label>

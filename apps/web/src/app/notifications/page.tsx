@@ -72,9 +72,9 @@ export default function NotificationsPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 8 · Real-Time Inbox"
+        eyebrow="Inbox"
         title="Notifications"
-        subtitle="Bookings, academic conflict alerts, follow-up reminders & study proposals synced live via Supabase Realtime."
+        subtitle="Bookings, schedule changes, follow-ups, and study reminders — updated live across your devices."
         actions={
           <Button variant="outline" onClick={() => void markAllRead()}>
             <CheckCheck className="h-4 w-4" /> Mark All Read

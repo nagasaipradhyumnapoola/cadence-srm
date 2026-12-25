@@ -169,9 +169,9 @@ export default function SchedulingPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 2 · Core Scheduling"
+        eyebrow="Scheduling"
         title="Scheduling Links"
-        subtitle="Create shareable 1:1, group, and one-time links backed by atomic double-booking locks and SRM day orders."
+        subtitle="Create shareable 1:1, group, and one-time links that automatically stay clear of your classes."
         actions={
           <>
             {profile && (

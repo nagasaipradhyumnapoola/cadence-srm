@@ -138,11 +138,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     };
   }, [supabase, fetchProfile, fetchUnread]);
 
-  // Realtime notification badge updates
+  // Realtime updates for notifications, profile, enrollments, marks, exams & conflicts
   useEffect(() => {
     if (!user) return;
     const channel = supabase
-      .channel(`notif-count-${user.id}`)
+      .channel(`live-sync-${user.id}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
@@ -150,11 +150,26 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           void fetchUnread(user.id);
         }
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "profiles", filter: `id=eq.${user.id}` },
+        () => {
+          void fetchProfile(user.id);
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "academic_change_events", filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          const summary = (payload.new as { summary?: string })?.summary;
+          if (summary) toast("Schedule updated from SRM portal", "info", summary);
+        }
+      )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [supabase, user, fetchUnread]);
+  }, [supabase, user, fetchUnread, fetchProfile, toast]);
 
   const refreshProfile = useCallback(async () => {
     if (user) await fetchProfile(user.id);
@@ -165,8 +180,14 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [user, fetchUnread]);
 
   const signOut = useCallback(async () => {
+    // Always wipe remembered SRM portal credentials & session cookies on logout
+    try {
+      await fetch("/api/v1/academia/session", { method: "DELETE" });
+    } catch {
+      // continue sign-out cleanly
+    }
     await supabase.auth.signOut();
-    toast("Signed out cleanly", "info");
+    toast("Signed out", "info", "Your saved portal login was also cleared.");
   }, [supabase, toast]);
 
   return (

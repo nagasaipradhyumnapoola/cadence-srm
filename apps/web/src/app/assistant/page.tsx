@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { Send, Sparkles, ExternalLink, Wrench } from "lucide-react";
+import { Send, Sparkles, ExternalLink } from "lucide-react";
 import { motion } from "framer-motion";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
-import { Button, Card, Badge, Input, PageHeader } from "@/components/ui";
+import { Button, Card, Input, PageHeader } from "@/components/ui";
 import { PipAvatar } from "@/components/pip-pet";
 
 interface Msg {
@@ -22,7 +22,7 @@ const QUICK_PROMPTS = [
   "What is tomorrow's day order?",
   "When does the even semester start?",
   "Which hackathons are happening in Chennai?",
-  "What changed between gocal_rows.csv and Academia?",
+  "Find notes and PYQs for Calculus",
 ];
 
 export default function AssistantPage() {
@@ -35,7 +35,7 @@ export default function AssistantPage() {
       id: "welcome",
       role: "assistant",
       content:
-        "Hey! I'm **Pip**, your live SRM RAG assistant. Ask me about verified day orders, semester start dates, Chennai hackathons, PYQs, or your schedule — I combine exact PostgreSQL queries, hybrid `pgvector` search, and structured LLM tool calling.",
+        "Hey! I'm **Pip**. Ask me about day orders, semester dates, upcoming Chennai events, your classes, marks, or study notes and past papers.",
     },
   ]);
 
@@ -74,9 +74,9 @@ export default function AssistantPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 6 · AI Agent 3"
-        title="Live SRM RAG Assistant"
-        subtitle="Hybrid SQL + PostgreSQL FTS + pgvector retrieval paired with your FreeLLM structured tool-calling endpoint."
+        eyebrow="Assistant"
+        title="Ask Pip"
+        subtitle="Instant answers about your schedule, day orders, courses, campus events, notes, and past papers."
       />
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -113,26 +113,10 @@ export default function AssistantPage() {
               >
                 <p className="whitespace-pre-wrap">{m.content}</p>
 
-                {m.tool_calls && m.tool_calls.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {m.tool_calls.map((tc, i) => (
-                      <Badge key={i} tone="teal">
-                        <Wrench className="h-3 w-3" /> {tc.name}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-
-                {m.model && (
-                  <p className="mt-2 font-mono-tabular text-[10px] text-[var(--text-muted)]">
-                    Model: {m.model} {m.used_fallback ? "· SQL/RAG fallback" : "· Live LLM"}
-                  </p>
-                )}
-
                 {m.sources && m.sources.length > 0 && (
                   <div className="mt-3 space-y-1 border-t border-[var(--border)] pt-2">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                      Verified Sources
+                      Sources
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {m.sources.map((s, idx) => (
@@ -157,7 +141,7 @@ export default function AssistantPage() {
           {busy && (
             <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
               <PipAvatar mood="thinking" size={34} />
-              <span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 animate-spin text-[var(--primary)]" /> Querying SQL, pgvector & LLM tools...</span>
+              <span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 animate-spin text-[var(--primary)]" /> Thinking...</span>
             </div>
           )}
         </div>

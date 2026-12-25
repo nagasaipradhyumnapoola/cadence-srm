@@ -85,6 +85,6 @@ export async function GET(req: Request) {
     faculty_directory_stats: data.faculty_directory_stats,
     coverage_gaps: data.coverage_gaps,
     reconciliation_diffs: diffsRes.data ?? [],
-    sample_rooms: roomsRes.data ?? [],
+    rooms: roomsRes.data ?? [],
   });
 }

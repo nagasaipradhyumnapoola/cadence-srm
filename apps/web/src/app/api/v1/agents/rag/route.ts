@@ -8,7 +8,8 @@ import {
 } from "@cadence/shared";
 import { createRequestSupabase } from "@/lib/supabase/server";
 import { callLlmWithTools, type ToolDef } from "@/lib/ai/client";
-import { fetchCoursePapers } from "@/lib/ai/pyq-client";
+import { fetchCoursePapers, searchIndexedPyqCourses } from "@/lib/ai/pyq-client";
+import helperRaw from "@/data/srm_helper_catalog.json";
 
 export const dynamic = "force-dynamic";
 
@@ -105,11 +106,27 @@ export async function POST(req: Request) {
       type: "function",
       function: {
         name: "lookup_srm_pyqs",
-        description: "Fetch live SRM PYQ paper records for a course code (e.g. 21CSC202J).",
+        description: "Search all 5,745 indexed SRM PYQ courses by course code or subject name and fetch available papers.",
         parameters: {
           type: "object",
-          properties: { course_code: { type: "string" } },
+          properties: {
+            course_code: { type: "string", description: "Course code or subject keyword" },
+          },
           required: ["course_code"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "lookup_helper_resources",
+        description: "Search curated semester-wise SRM notes, PYQ folders, and exam strategies (Semesters 1-8) stored inside Cadence.",
+        parameters: {
+          type: "object",
+          properties: {
+            query: { type: "string" },
+            semester: { type: "number" },
+          },
         },
       },
     },
@@ -163,9 +180,46 @@ export async function POST(req: Request) {
       };
     },
     lookup_srm_pyqs: async (args) => {
-      const code = String(args.course_code || "").toUpperCase();
-      const res = await fetchCoursePapers(code);
-      return { course_code: code, paper_count: res.papers.length, papers: res.papers.slice(0, 6), error: res.error ?? null };
+      const q = String(args.course_code || "").trim();
+      const idx = searchIndexedPyqCourses({ query: q, limit: 5 });
+      const targetCode = idx.data[0]?.course_code ?? q.toUpperCase();
+      const res = await fetchCoursePapers(targetCode);
+      return {
+        query: q,
+        matched_courses: idx.data,
+        course_code: targetCode,
+        paper_count: res.papers.length,
+        papers: res.papers.slice(0, 6).map((p) => ({
+          title: p.title,
+          exam_type: p.exam_type,
+          year: p.year,
+          files_count: p.files?.length ?? 0,
+        })),
+        error: res.error ?? null,
+      };
+    },
+    lookup_helper_resources: async (args) => {
+      const q = String(args.query || "").toLowerCase();
+      const sem = typeof args.semester === "number" ? args.semester : null;
+      const catalog = helperRaw as unknown as {
+        semesters: Array<{ semester: number; subjects: Array<{ name: string; pyqs: Array<{ label: string }>; notes: Array<{ label: string }>; strategies: string[] }> }>;
+      };
+      const matches: Array<{ semester: number; subject: string; pyqs_count: number; notes_count: number; strategies: string[] }> = [];
+      for (const s of catalog.semesters) {
+        if (sem && s.semester !== sem) continue;
+        for (const sub of s.subjects) {
+          if (!q || sub.name.toLowerCase().includes(q)) {
+            matches.push({
+              semester: s.semester,
+              subject: sub.name,
+              pyqs_count: sub.pyqs.length,
+              notes_count: sub.notes.length,
+              strategies: sub.strategies.slice(0, 3),
+            });
+          }
+        }
+      }
+      return { matches: matches.slice(0, 10) };
     },
   };
 
@@ -183,7 +237,7 @@ Today (IST): ${todayIso} (${todayCal?.weekday ?? ""}) — status: ${todayCal?.st
 Tomorrow (IST): ${tomorrowIso} — status: ${tomorrowCal?.status ?? "unknown"}, day order: ${tomorrowCal?.day_order ?? "None"}.
 Next teaching day: ${nextClass?.date ?? "unknown"} (Day Order ${nextClass?.day_order ?? "None"}).
 Rules:
-1. Prefer exact SQL tool calls (get_day_order, get_semester_milestones, get_upcoming_events, get_my_academic_snapshot, lookup_srm_pyqs) for authoritative numbers/dates.
+1. Prefer exact SQL tool calls (get_day_order, get_semester_milestones, get_upcoming_events, get_my_academic_snapshot, lookup_srm_pyqs, lookup_helper_resources) for authoritative numbers, notes, PYQs, and dates.
 2. NEVER invent marks, attendance, exam dates, or institutional announcements. If missing, say clearly that the record is unverified/not connected.
 3. Keep answers friendly, concise, formatted cleanly with short bullets where helpful.
 4. Hybrid RAG context (pgvector + FTS):\n${ragHits.map((h) => `- [${h.source_type}] ${h.title}: ${h.content}`).join("\n")}`,
@@ -218,12 +272,31 @@ Rules:
           ? "Upcoming verified SRM KTR & Chennai events:\n" +
             evData.events.slice(0, 6).map((e) => `- **${e.title}** (${e.organizer}) — ${e.starts_at?.slice(0, 10) ?? "TBA"} at ${e.venue ?? "TBA"}`).join("\n")
           : "No upcoming verified events found in the database right now.";
+    } else if (/pyq|paper|note|study|calculus|chemistry|physics|programming|os|dbms|dsa|semester\s*\d/.test(ql)) {
+      const helperData = (await toolHandlers.lookup_helper_resources({ query: question.replace(/find|notes|and|pyqs|pyq|for|me|show|papers|study/gi, " ").trim() })) as {
+        matches: Array<{ semester: number; subject: string; pyqs_count: number; notes_count: number; strategies: string[] }>;
+      };
+      if (helperData.matches.length > 0) {
+        answer =
+          "Here's what I found inside Cadence's Study Hub:\n" +
+          helperData.matches
+            .slice(0, 5)
+            .map((m) => `- **${m.subject}** (Sem ${m.semester}) — ${m.pyqs_count} past papers, ${m.notes_count} note packs`)
+            .join("\n") +
+          "\nOpen **Academics → Study Hub** to read everything right inside Cadence.";
+      } else if (ragHits.length > 0) {
+        answer =
+          "Here are the most relevant study records in Cadence:\n" +
+          ragHits.slice(0, 4).map((h) => `- **${h.title}**: ${h.content}`).join("\n");
+      } else {
+        answer = "Open **Academics → Study Hub** or **PYQ Library** to browse all 5,745 indexed courses and semester notes inside Cadence.";
+      }
     } else if (ragHits.length > 0) {
       answer =
         "Here are the most relevant verified records from Cadence's knowledge base:\n" +
         ragHits.slice(0, 4).map((h) => `- **${h.title}**: ${h.content}`).join("\n");
     } else {
-      answer = `I couldn't reach the configured LLM endpoint right now, and no exact record matched "${question}". Check **/academics** or **/discover** for verified records.`;
+      answer = `I couldn't find an exact match for "${question}" yet. Try browsing **Academics** or **Discover** for live schedules, events, notes, and papers.`;
     }
   }
 

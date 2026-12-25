@@ -77,7 +77,7 @@ export default function AuthPage() {
             {mode === "signin" ? "Sign in to Cadence" : "Create your Cadence account"}
           </h1>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Shared production account for Web, Android APK & Windows Desktop Pet.
+            Your schedule, contacts, and campus life — synced across all your devices.
           </p>
         </div>
 
@@ -112,7 +112,7 @@ export default function AuthPage() {
                 id="full-name"
                 required
                 autoComplete="name"
-                placeholder="e.g. Pradhyumna Poola"
+                placeholder="Your full name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
               />

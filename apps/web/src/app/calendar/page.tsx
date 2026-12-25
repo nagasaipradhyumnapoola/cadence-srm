@@ -31,13 +31,15 @@ interface PersonalEvt {
 export default function CalendarPage() {
   const { user, toast } = useApp();
   const supabase = useMemo(() => createClient(), []);
+  const todayIso = getTodayIsoIST();
   const [view, setView] = useState<"month" | "day">("month");
-  const [month, setMonth] = useState("2027-01");
-  const [selectedDate, setSelectedDate] = useState("2027-01-07");
+  const [month, setMonth] = useState(todayIso.slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState(todayIso);
   const [calDays, setCalDays] = useState<CalDay[]>([]);
   const [personalEvents, setPersonalEvents] = useState<PersonalEvt[]>([]);
+  const [enrolledCodes, setEnrolledCodes] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
-  const [attCourse, setAttCourse] = useState("21CSC202J");
+  const [attCourse, setAttCourse] = useState("");
   const [attLogs, setAttLogs] = useState<Array<{ id: string; date: string; course_code: string; status: string }>>([]);
 
   const [evtForm, setEvtForm] = useState({
@@ -60,13 +62,23 @@ export default function CalendarPage() {
       setPersonalEvents(json.personal_events ?? []);
     }
     if (user) {
-      const { data } = await supabase
-        .from("student_attendance_logs")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(12);
+      const [{ data }, { data: enr }] = await Promise.all([
+        supabase
+          .from("student_attendance_logs")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(12),
+        supabase
+          .from("student_enrollments")
+          .select("course_code")
+          .eq("user_id", user.id)
+          .eq("is_active", true),
+      ]);
       setAttLogs((data ?? []) as Array<{ id: string; date: string; course_code: string; status: string }>);
+      const codes = Array.from(new Set((enr ?? []).map((e) => e.course_code).filter(Boolean)));
+      setEnrolledCodes(codes);
+      setAttCourse((prev) => prev || codes[0] || "");
     }
   }, [month, selectedDate, supabase, user]);
 
@@ -121,9 +133,9 @@ export default function CalendarPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 2 · Integrated Planner"
+        eyebrow="Calendar"
         title="Calendar & Planner"
-        subtitle="Official SRMIST KTR Day Orders & Holidays kept strictly separate from your manually entered events and self-logged attendance."
+        subtitle="SRM day orders and holidays alongside your personal plans, study blocks, and class attendance log."
         actions={
           <>
             <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-40" />
@@ -249,7 +261,15 @@ export default function CalendarPage() {
               Self-reported log — kept clearly separate from official Academia attendance.
             </p>
             <div className="mt-3 flex gap-2">
-              <Input value={attCourse} onChange={(e) => setAttCourse(e.target.value)} placeholder="Course code" />
+              <Input
+                list="enrolled-courses-list"
+                value={attCourse}
+                onChange={(e) => setAttCourse(e.target.value)}
+                placeholder="Course code"
+              />
+              <datalist id="enrolled-courses-list">
+                {enrolledCodes.map((c) => <option key={c} value={c} />)}
+              </datalist>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Button size="sm" onClick={() => void logSelfAttendance("present")}>

@@ -26,5 +26,7 @@ test-results/
 playwright-report/
 academia_snapshot.json
 *.private.json
+.portal_session*
+*.dpapi
 .DS_Store
 Thumbs.db

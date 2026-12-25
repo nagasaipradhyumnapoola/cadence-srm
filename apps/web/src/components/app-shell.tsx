@@ -35,7 +35,7 @@ const NAV_ITEMS = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/academics", label: "Academics", icon: GraduationCap },
   { href: "/discover", label: "Discover", icon: Compass },
-  { href: "/assistant", label: "AI Assistant", icon: Sparkles },
+  { href: "/assistant", label: "Ask Pip", icon: Sparkles },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <PipAvatar mood="wave" size={88} />
         <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[var(--text)]">Sign in to Cadence</h1>
         <p className="mt-2 max-w-md text-sm text-[var(--text-muted)]">
-          Manage your booking links, meetings, contacts, academic-aware availability, and AI study companion.
+          Manage your booking links, meetings, contacts, class-aware schedule, and study hub.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/auth">

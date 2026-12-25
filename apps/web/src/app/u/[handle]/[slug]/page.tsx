@@ -129,7 +129,7 @@ export default function BookEventTypePage({
         <Card className="w-full max-w-md p-8 text-center">
           <PipAvatar mood="happy" size={76} />
           <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="h-4 w-4" /> Confirmed & locked
+            <CheckCircle2 className="h-4 w-4" /> Confirmed
           </div>
           <h1 className="mt-3 text-2xl font-extrabold">{confirmed.title}</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">with {confirmed.host_name}</p>
@@ -270,11 +270,11 @@ export default function BookEventTypePage({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold">Your name *</label>
-                  <Input required value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Aarav Sharma" />
+                  <Input required value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Your full name" />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold">Your email (optional)</label>
-                  <Input type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="aarav@srmist.edu.in" />
+                  <Input type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="name@srmist.edu.in" />
                 </div>
                 {(data?.selected_event_type?.invitee_questions ?? []).map((q) => (
                   <div key={q.id}>
@@ -293,7 +293,7 @@ export default function BookEventTypePage({
                   <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What should we cover?" />
                 </div>
                 <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-                  {submitting ? "Confirming atomically..." : "Confirm Booking"}
+                  {submitting ? "Confirming..." : "Confirm Booking"}
                 </Button>
               </form>
             )}

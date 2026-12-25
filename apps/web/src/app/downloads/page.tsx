@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { Download, Smartphone, Monitor, ShieldCheck, ArrowLeft, CheckCircle2, ExternalLink } from "lucide-react";
+import { Download, Smartphone, Monitor, ShieldCheck, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Button, Card, Badge } from "@/components/ui";
 import { PipAvatar } from "@/components/pip-pet";
 import { formatBytes } from "@/lib/utils";
@@ -60,7 +60,7 @@ export default function DownloadsPage() {
               Download Cadence & Pip Pet
             </h1>
             <p className="mt-2 max-w-xl text-sm text-[var(--text-muted)]">
-              Same live Supabase backend, same booking links, same verified SRM day orders — built natively for Android and Windows desktop with your animated companion pet <strong>Pip</strong>.
+              Get Cadence on Android and Windows with your animated companion pet <strong>Pip</strong> — always synced with your schedule and campus life.
             </p>
           </div>
           <PipAvatar mood="happy" size={86} />
@@ -78,15 +78,15 @@ export default function DownloadsPage() {
                   {apk ? `v${apk.version} Ready` : loading ? "Checking..." : "Pending Upload"}
                 </Badge>
               </div>
-              <h2 className="mt-5 text-xl font-extrabold">Cadence for Android (.apk)</h2>
+              <h2 className="mt-5 text-xl font-extrabold">Cadence for Android</h2>
               <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-                Native Expo/React Native app with Scheduling, Meetings, Contacts, Discover, RAG Assistant, floating Pip bubble, and local class notifications.
+                Scheduling, meetings, contacts, events, study notes, and Ask Pip in your pocket — with class reminders.
               </p>
 
               <ul className="mt-4 space-y-2 text-xs text-[var(--text-muted)]">
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Direct sideload APK · Android 8.0+</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Connected to live Vercel production API</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Local offline class reminders</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Direct Android install · Android 8.0+</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Always synced with your account</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Timely class & meeting reminders</li>
               </ul>
 
               {apk && (
@@ -134,15 +134,15 @@ export default function DownloadsPage() {
                   {exe ? `v${exe.version} Ready` : loading ? "Checking..." : "Pending Upload"}
                 </Badge>
               </div>
-              <h2 className="mt-5 text-xl font-extrabold">Pip Desktop Pet + App (.exe)</h2>
+              <h2 className="mt-5 text-xl font-extrabold">Pip Desktop Pet + App</h2>
               <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-                Ultra-lightweight native Tauri v2 Windows app featuring a transparent, always-on-top, draggable <strong>Pip</strong> screen pet synced to your live day order, classes & pending invites.
+                Lightweight Windows app featuring a floating, draggable <strong>Pip</strong> companion synced to your day order, classes, and upcoming meetings.
               </p>
 
               <ul className="mt-4 space-y-2 text-xs text-[var(--text-muted)]">
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Frameless transparent always-on-top Pet window</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Click Pip for quick actions & full Cadence workspace</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Global hotkey + System Tray + tiny native footprint</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Floating always-on-top desktop pet</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> Click Pip for quick actions & full app</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--success)]" /> System tray support & tiny footprint</li>
               </ul>
 
               {exe && (
@@ -179,18 +179,11 @@ export default function DownloadsPage() {
           <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
             <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--success)]" />
             <span>
-              All release binaries are SHA-256 verified and distributed cleanly without source code or server API keys embedded inside client installers.
+              Official signed builds with checksum verification for safe direct download.
             </span>
           </div>
           {repoUrl && (
-            <a
-              href={repoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              View All Releases <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            <span className="hidden" />
           )}
         </Card>
       </div>

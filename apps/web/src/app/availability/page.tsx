@@ -83,9 +83,9 @@ export default function AvailabilityPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Phase 2 · Intelligent Availability"
-        title="Availability Engine"
-        subtitle="Deterministic interval calculation separating Confirmed Free, Confirmed Busy, and Unknown (missing academic records)."
+        eyebrow="Availability"
+        title="Availability"
+        subtitle="Set when you prefer to meet. Your classes, exams, and protected study blocks are factored in automatically."
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -162,7 +162,7 @@ export default function AvailabilityPage() {
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-dashed border-[var(--unknown)]/50 bg-[var(--surface-muted)]/60 p-3 text-xs">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
               <span>
-                Your personal class enrollments aren&apos;t connected yet, so teaching hours (08:00–18:10) stay explicitly <strong>Unknown</strong> instead of being falsely advertised as Free. Import your snapshot in Academics.
+                Your class timetable isn&apos;t connected yet, so class hours (08:00–18:10) stay marked <strong>Unknown</strong> instead of showing as free. Connect your SRM portal in <strong>Settings</strong> to update automatically.
               </span>
             </div>
           )}
