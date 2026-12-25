@@ -269,9 +269,9 @@ export default function LandingPage() {
               </p>
             </div>
           </div>
-          <Link href="/downloads">
-            <Button size="lg" variant="accent">
-              <Download className="h-4 w-4" />
+          <Link href="/downloads" className="shrink-0">
+            <Button size="lg" variant="accent" className="whitespace-nowrap">
+              <Download className="h-4 w-4 shrink-0" />
               Open Download Hub
             </Button>
           </Link>
