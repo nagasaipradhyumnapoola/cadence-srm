@@ -241,6 +241,38 @@ $$;
 revoke execute on function public.booking_page(text, text, text, text, timestamptz, timestamptz) from PUBLIC;
 grant execute on function public.booking_page(text, text, text, text, timestamptz, timestamptz) to anon, authenticated;
 
+-- Every booking email of the last day. Kept apart from meetings, so deleting or editing a meeting does not reset the count.
+create table if not exists private.booking_mails (
+  recipient text not null,
+  host_id uuid not null,
+  sent_at timestamptz not null default now()
+);
+create index if not exists booking_mails_recipient_idx on private.booking_mails (recipient);
+create index if not exists booking_mails_host_idx on private.booking_mails (host_id);
+alter table private.booking_mails enable row level security;
+revoke all on private.booking_mails from PUBLIC, anon, authenticated;
+
+-- A stranger can type anyone's address, so one address gets few emails a day and one host causes few. True counts as sent.
+create or replace function private.take_mail_quota(p_recipient text, p_host uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('booking-mail-host:' || p_host::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('booking-mail-to:' || lower(p_recipient), 0));
+  delete from private.booking_mails where sent_at < now() - interval '1 day';
+  if (select count(*) from private.booking_mails where recipient = lower(p_recipient)) >= 8
+    or (select count(*) from private.booking_mails where host_id = p_host) >= 60 then
+    return false;
+  end if;
+  insert into private.booking_mails (recipient, host_id) values (lower(p_recipient), p_host);
+  return true;
+end;
+$$;
+revoke execute on function private.take_mail_quota(text, uuid) from PUBLIC, anon, authenticated;
+
 create or replace function public.book_public_meeting(
   p_handle text,
   p_slug text,
@@ -316,30 +348,27 @@ begin
     return jsonb_build_object('error', v_problem);
   end if;
 
-  -- A stranger can type anyone's address here, so one address gets few emails a day and one host causes few.
-  if v_email is not null
-    and (select count(*) from public.meetings m where lower(m.guest_email) = v_email and m.guest_mail is not null and m.created_at > now() - interval '1 day') < 5
-    and (select count(*) from public.meetings m where m.host_id = v_host.id and m.guest_mail is not null and m.created_at > now() - interval '1 day') < 40
-  then
-    v_mail := case when exists (
-      select 1 from auth.users u where u.id = auth.uid() and lower(u.email) = v_email and u.email_confirmed_at is not null
-    ) then 'full' else 'plain' end;
-  end if;
-
   begin
     insert into public.meetings (
       event_type_id, host_id, title, description, location, meeting_kind,
       status, starts_at, ends_at, max_attendees, guest_name, guest_email,
-      invitee_answers, source_link_token, guest_user_id, guest_mail, guest_mails
+      invitee_answers, source_link_token, guest_user_id
     ) values (
       v_et.id, v_host.id, v_et.title || ' · ' || v_name, v_et.description,
       v_et.location_value, v_et.kind, case when v_et.requires_approval then 'pending' else 'confirmed' end,
       p_starts_at, p_starts_at + make_interval(mins => v_et.duration_minutes),
-      v_et.max_attendees, v_name, v_email, v_answers, p_token, nullif(auth.uid(), v_host.id), v_mail, case when v_mail is null then 0 else 1 end
+      v_et.max_attendees, v_name, v_email, v_answers, p_token, nullif(auth.uid(), v_host.id)
     ) returning * into v_meeting;
   exception when exclusion_violation then
     return jsonb_build_object('error', 'Someone else just booked that time. Please pick another.');
   end;
+
+  if v_email is not null and private.take_mail_quota(v_email, v_host.id) then
+    v_mail := case when exists (
+      select 1 from auth.users u where u.id = auth.uid() and lower(u.email) = v_email and u.email_confirmed_at is not null
+    ) then 'full' else 'plain' end;
+    update public.meetings set guest_mail = v_mail, guest_mails = 1 where id = v_meeting.id;
+  end if;
 
   if v_email is not null then
     select id into v_contact_id from public.contacts
@@ -384,7 +413,7 @@ begin
     'starts_at', v_meeting.starts_at,
     'ends_at', v_meeting.ends_at,
     'location', v_et.location_value,
-    'guest_mail', v_meeting.guest_mail
+    'guest_mail', v_mail
   );
 end;
 $$;
@@ -552,13 +581,21 @@ create trigger meetings_guard_guest before insert or update on public.meetings
 -- Asked before the host's change is emailed: how the guest may be written to, or null. Counts each email.
 create or replace function public.take_guest_mail(p_meeting uuid)
 returns text
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  update public.meetings set guest_mails = guest_mails + 1
-  where id = p_meeting and host_id = auth.uid() and guest_mail is not null and guest_mails < 6
-  returning guest_mail;
+declare
+  v_m public.meetings;
+begin
+  select * into v_m from public.meetings
+  where id = p_meeting and host_id = auth.uid() and guest_mail is not null and guest_mails < 6 for update;
+  if not found or not private.take_mail_quota(v_m.guest_email, v_m.host_id) then
+    return null;
+  end if;
+  update public.meetings set guest_mails = guest_mails + 1 where id = v_m.id;
+  return v_m.guest_mail;
+end;
 $$;
 revoke execute on function public.take_guest_mail(uuid) from PUBLIC, anon;
 grant execute on function public.take_guest_mail(uuid) to authenticated;
