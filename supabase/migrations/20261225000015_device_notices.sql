@@ -16,6 +16,46 @@ create table if not exists private.notice_devices (
 create index if not exists notice_devices_user_idx on private.notice_devices (user_id, checked_at desc);
 revoke all on private.notice_devices from public, anon, authenticated;
 
+-- A key stops working when the password changes, so a lost phone goes quiet too.
+create or replace function private.forget_notice_devices()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from private.notice_devices where user_id = new.id;
+  return new;
+end;
+$$;
+revoke all on function private.forget_notice_devices() from public, anon, authenticated;
+drop trigger if exists on_auth_password_changed on auth.users;
+create trigger on_auth_password_changed
+  after update of encrypted_password on auth.users
+  for each row when (old.encrypted_password is distinct from new.encrypted_password)
+  execute function private.forget_notice_devices();
+
+-- What people write themselves cannot take the name of a notice the server is about to write, for them or for someone else.
+create or replace function private.own_dedup_key()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user in ('anon', 'authenticated') then
+    if tg_op = 'UPDATE' then
+      new.dedup_key := old.dedup_key;
+    elsif new.dedup_key is not null then
+      new.dedup_key := 'own-' || coalesce(auth.uid()::text, '') || '-' || new.dedup_key;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists notifications_own_dedup_key on public.notifications;
+create trigger notifications_own_dedup_key before insert or update on public.notifications
+  for each row execute function private.own_dedup_key();
+
 -- Called by the signed-in app. The same key again changes nothing, unless another account now uses the app.
 create or replace function public.add_notice_device(p_key text, p_platform text)
 returns boolean
@@ -33,7 +73,7 @@ begin
   values (v_user, sha256(convert_to(p_key, 'UTF8')), p_platform)
   on conflict (key_hash) do update
     set user_id = excluded.user_id, platform = excluded.platform, linked_at = now(), seen_until = now(), given = '{}', checked_at = now()
-    where d.user_id <> excluded.user_id;
+    where d.user_id <> excluded.user_id or d.checked_at <= now() - interval '60 days';
   -- Old phones drop off by themselves.
   delete from private.notice_devices where user_id = v_user and id not in (
     select id from private.notice_devices where user_id = v_user order by checked_at desc, created_at desc limit 10
@@ -50,6 +90,17 @@ security definer
 set search_path = ''
 as $$
   delete from private.notice_devices where key_hash = sha256(convert_to(coalesce(p_key, ''), 'UTF8'));
+$$;
+
+-- For a lost phone: every phone and computer of this account goes quiet until Cadence is opened there again.
+create or replace function public.remove_my_notice_devices()
+returns integer
+language sql
+security definer
+set search_path = ''
+as $$
+  with gone as (delete from private.notice_devices where user_id = auth.uid() returning 1)
+  select count(*)::integer from gone;
 $$;
 
 -- Things that are about to happen, written once each as ordinary notices.
@@ -103,7 +154,7 @@ declare
   v_ids uuid[];
 begin
   select * into v_device from private.notice_devices
-  where key_hash = sha256(convert_to(coalesce(p_key, ''), 'UTF8')) for update;
+  where key_hash = sha256(convert_to(coalesce(p_key, ''), 'UTF8')) and checked_at > now() - interval '60 days' for update;
   if v_device.id is null then
     return jsonb_build_object('known', false, 'items', '[]'::jsonb);
   end if;
@@ -111,7 +162,7 @@ begin
   perform private.add_due_reminders(v_device.user_id);
 
   select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'title', left(n.title, 160), 'body', left(n.body, 400),
-      'path', case when n.deep_link ~ '^/[^/\\]' then n.deep_link else '/notifications' end) order by n.created_at), '[]'::jsonb), max(n.created_at), coalesce(array_agg(n.id), '{}')
+      'path', case when n.deep_link ~ '^/[^/\\]' and n.deep_link !~ '^/(m|poll)/' then n.deep_link else '/notifications' end) order by n.created_at), '[]'::jsonb), max(n.created_at), coalesce(array_agg(n.id), '{}')
   into v_items, v_until, v_ids
   from (
     select * from public.notifications
@@ -129,6 +180,8 @@ $$;
 revoke all on function private.add_due_reminders(uuid) from public, anon, authenticated;
 revoke all on function public.add_notice_device(text, text) from public, anon;
 grant execute on function public.add_notice_device(text, text) to authenticated;
+revoke all on function public.remove_my_notice_devices() from public, anon;
+grant execute on function public.remove_my_notice_devices() to authenticated;
 revoke all on function public.remove_notice_device(text), public.device_notices(text) from public;
 grant execute on function public.remove_notice_device(text), public.device_notices(text) to anon, authenticated;
 

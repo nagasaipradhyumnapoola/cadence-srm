@@ -94,6 +94,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
       // Later, because the library must finish signing out before it takes another call.
       if (event === "SIGNED_OUT") setTimeout(() => void unlinkDevice(supabase), 0);
+      // A new password switches every device off. This one belongs to the person who just changed it.
+      if (event === "USER_UPDATED" && nextSession) setTimeout(() => void linkDevice(supabase, nextSession.user.id), 0);
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {

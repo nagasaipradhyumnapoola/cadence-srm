@@ -11,6 +11,15 @@ import { Button, Input } from "@/components/ui";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApp } from "@/components/providers";
 
+/** A link from an email, before the person says it is theirs. */
+interface EmailLink {
+  email: string;
+  reset: boolean;
+  tokens: { access_token: string; refresh_token: string };
+  /** Who is signed in here already, when that is someone else. */
+  instead: string | null;
+}
+
 type Mode = "signin" | "signup" | "forgot" | "newpass";
 
 /** Emails always lead back to the site they were asked from. */
@@ -48,29 +57,50 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const [link, setLink] = useState<EmailLink | null>(null);
 
   // Someone came back from a link in an email.
   useEffect(() => {
-    const link = new URLSearchParams(window.location.hash.slice(1) || window.location.search.slice(1));
-    const access_token = link.get("access_token");
-    const refresh_token = link.get("refresh_token");
-    const refused = link.has("error_code") || link.has("error_description");
+    const found = new URLSearchParams(window.location.hash.slice(1));
+    const access_token = found.get("access_token");
+    const refresh_token = found.get("refresh_token");
+    const refused = found.has("error_code") || found.has("error_description");
     if (!refused && (!access_token || !refresh_token)) return;
     // The link signs people in, so it must not stay in the address or the history.
     window.history.replaceState(null, "", "/auth");
+    const tooOld = "This link was already used or is too old. Sign in, or ask for a new one.";
     if (refused) {
-      setError("This link was already used or is too old. Sign in, or ask for a new one.");
+      setError(tooOld);
       return;
     }
-    void createClient().auth.setSession({ access_token: access_token!, refresh_token: refresh_token! }).then(({ error: err }) => {
-      if (err) setError("This link was already used or is too old. Sign in, or ask for a new one.");
-      else if (link.get("type") === "recovery") setMode("newpass");
-      else {
-        toast("Email confirmed", "success", "Next, bring in your courses and timetable.");
-        router.push("/connect");
-      }
-    });
-  }, [router, toast]);
+    void (async () => {
+      // Anyone can send a link to their own account. So it says whose it is, and nothing happens before a yes.
+      const { data } = await createEmailLinkClient().auth.getUser(access_token!);
+      if (!data.user?.email) return setError(tooOld);
+      const { data: here } = await createClient().auth.getSession();
+      const other = here.session?.user;
+      setLink({
+        email: data.user.email,
+        reset: found.get("type") === "recovery",
+        tokens: { access_token: access_token!, refresh_token: refresh_token! },
+        instead: other && other.id !== data.user.id ? (other.email ?? "another account") : null,
+      });
+    })();
+  }, []);
+
+  async function useLink() {
+    if (!link) return;
+    setBusy(true);
+    const { error: err } = await supabase.auth.setSession(link.tokens);
+    setBusy(false);
+    setLink(null);
+    if (err) setError(plain(err));
+    else if (link.reset) setMode("newpass");
+    else {
+      toast("Email confirmed", "success", "Next, bring in your courses and timetable.");
+      router.push("/connect");
+    }
+  }
 
   async function sendAgain() {
     setBusy(true);
@@ -137,6 +167,20 @@ export default function AuthPage() {
       setBusy(false);
     }
   }
+
+  if (link)
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-10">
+        <Sun className="size-14" />
+        <h1 className="mt-6 text-4xl">Is this <em>you?</em></h1>
+        <p className="mt-4 leading-relaxed break-words text-muted-foreground">
+          This link {link.reset ? "sets a new password for" : "signs you in as"} <strong className="text-foreground">{link.email}</strong>.
+          {link.instead && ` You are signed in as ${link.instead} here, and that will end.`}
+        </p>
+        <Button size="lg" className="mt-8" disabled={busy} onClick={() => void useLink()}>{busy ? "One moment" : "Yes, continue"}</Button>
+        <Button variant="ghost" className="mt-2" onClick={() => setLink(null)}>No, go back</Button>
+      </main>
+    );
 
   return (
     <main className="grid grid-cols-1 min-h-dvh lg:grid-cols-2">

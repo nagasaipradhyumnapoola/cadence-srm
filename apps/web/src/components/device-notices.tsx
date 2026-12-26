@@ -38,6 +38,14 @@ export function DeviceNotices() {
     setBusy(false);
   }
 
+  async function allOff() {
+    setBusy(true);
+    const { data, error } = await createClient().rpc("remove_my_notice_devices");
+    setBusy(false);
+    if (error) toast("That did not work", "error", "Check your internet and try again.");
+    else toast(data ? "Turned off everywhere" : "Nothing was on", "success", data ? "A device starts again when you open Cadence on it." : undefined);
+  }
+
   const device = platform === "android" ? "phone" : "computer";
   return (
     <Card>
@@ -59,6 +67,7 @@ export function DeviceNotices() {
         ) : (
           <Button variant="outline" disabled={busy} onClick={() => void test()}>{busy ? "Sending" : "Send a test"}</Button>
         )}
+        {user && <Button variant="ghost" disabled={busy} onClick={() => void allOff()}>Lost a phone? Turn off everywhere</Button>}
       </div>
     </Card>
   );
