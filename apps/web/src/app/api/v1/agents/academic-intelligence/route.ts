@@ -67,7 +67,7 @@ export async function POST(req: Request) {
     steps.push({
       label: "Analyze PYQ coverage",
       status: "warn",
-      detail: "No courses enrolled yet — add courses or import an Academia snapshot to unlock targeted PYQ analysis.",
+      detail: "No courses enrolled yet. Add courses or import an Academia snapshot to unlock targeted PYQ analysis.",
     });
   }
 

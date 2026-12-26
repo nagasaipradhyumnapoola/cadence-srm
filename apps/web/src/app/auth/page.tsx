@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import { Sun, Wordmark } from "@/components/brand";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Input, Logo } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApp } from "@/components/providers";
 
 export default function AuthPage() {
@@ -37,10 +39,10 @@ export default function AuthPage() {
         if (err) {
           setError(err.message);
         } else if (data.session) {
-          toast("Welcome to Cadence!", "success", "Next, bring in your courses and timetable.");
+          toast("Welcome to Cadence", "success", "Next, bring in your courses and timetable.");
           router.push("/connect");
         } else {
-          toast("Account created!", "info", "Check your email to confirm, then sign in.");
+          toast("Account created", "info", "Check your email to confirm, then sign in.");
           setMode("signin");
         }
       } else {
@@ -51,7 +53,7 @@ export default function AuthPage() {
         if (err) {
           setError(err.message);
         } else {
-          toast("Welcome back!", "success");
+          toast("Signed in", "success");
           router.push("/today");
         }
       }
@@ -61,117 +63,82 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] p-4">
-      <div className="mb-6 w-full max-w-md">
-        <Link href="/" className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Cadence
-        </Link>
+    <main className="grid grid-cols-1 min-h-dvh lg:grid-cols-2">
+      <div className="relative hidden overflow-hidden border-r border-border lg:block">
+        <Sun turning className="absolute top-1/2 -left-[22vw] size-[62vw] -translate-y-1/2" />
       </div>
 
-      <Card className="w-full max-w-md p-7 shadow-xl">
-        <div className="flex flex-col items-center text-center">
-          <Logo />
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight">
-            {mode === "signin" ? "Sign in to Cadence" : "Create your Cadence account"}
-          </h1>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Synced across web, phone, and desktop.
+      <div className="flex min-w-0 flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10 sm:px-10">
+        <Link href="/" className="press flex h-11 items-center gap-2.5 self-start" aria-label="Cadence home">
+          <Sun className="size-10 lg:hidden" />
+          <Wordmark aria-hidden className="h-6" />
+        </Link>
+
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+          <h1 className="text-3xl min-[340px]:text-4xl sm:text-5xl">{mode === "signin" ? "Welcome back" : "Join Cadence"}</h1>
+          <p className="mt-4 leading-relaxed text-muted-foreground">
+            {mode === "signin" ? "Your day is the same on your phone, laptop and the web." : "Make an account, then bring in your timetable from SRM."}
           </p>
-        </div>
 
-        <div className="mt-6 grid grid-cols-2 rounded-xl bg-[var(--surface-muted)] p-1">
-          <button
-            type="button"
-            onClick={() => { setMode("signin"); setError(null); }}
-            className={`cursor-pointer rounded-lg py-2 text-xs font-bold transition-all ${
-              mode === "signin" ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)]"
-            }`}
+          <ToggleGroup
+            type="single"
+            aria-label="Sign in or create an account"
+            value={mode}
+            onValueChange={(next) => {
+              if (!next) return;
+              setMode(next as typeof mode);
+              setError(null);
+            }}
+            className="mt-8 rounded-full bg-muted p-1"
           >
-            Sign in
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode("signup"); setError(null); }}
-            className={`cursor-pointer rounded-lg py-2 text-xs font-bold transition-all ${
-              mode === "signup" ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)]"
-            }`}
-          >
-            Sign up
-          </button>
-        </div>
+            <ToggleGroupItem value="signin" className="flex-1">Sign in</ToggleGroupItem>
+            <ToggleGroupItem value="signup" className="flex-1">Create account</ToggleGroupItem>
+          </ToggleGroup>
 
-        <form onSubmit={onSubmit} className="mt-5 space-y-4">
-          {mode === "signup" && (
+          <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-5">
+            {mode === "signup" && (
+              <div>
+                <label htmlFor="full-name" className="mb-2 block text-sm text-muted-foreground">Full name</label>
+                <Input id="full-name" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+              </div>
+            )}
             <div>
-              <label htmlFor="full-name" className="mb-1.5 block text-xs font-semibold text-[var(--text)]">
-                Full name *
+              <label htmlFor="email" className="mb-2 block text-sm text-muted-foreground">Email</label>
+              <Input id="email" type="email" required autoComplete="email" placeholder="you@srmist.edu.in" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="password" className="mb-2 block text-sm text-muted-foreground">
+                {mode === "signup" ? "Password, 6 characters or more" : "Password"}
               </label>
-              <Input
-                id="full-name"
-                required
-                autoComplete="name"
-                placeholder="Your full name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPw ? "text" : "password"}
+                  required
+                  minLength={6}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pr-13"
+                />
+                <Button variant="ghost" size="icon" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute top-0.5 right-1">
+                  {showPw ? <EyeOff /> : <Eye />}
+                </Button>
+              </div>
             </div>
-          )}
 
-          <div>
-            <label htmlFor="email" className="mb-1.5 block text-xs font-semibold text-[var(--text)]">
-              Email address *
-            </label>
-            <Input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@srmist.edu.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
+            {error && (
+              <p role="alert" className="rounded-xl bg-destructive/12 px-4 py-3 text-sm leading-relaxed text-destructive">
+                {error}
+              </p>
+            )}
 
-          <div>
-            <label htmlFor="password" className="mb-1.5 block text-xs font-semibold text-[var(--text)]">
-              Password *
-            </label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPw ? "text" : "password"}
-                required
-                minLength={6}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                placeholder="At least 6 characters"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPw((s) => !s)}
-                aria-label={showPw ? "Hide password" : "Show password"}
-                className="absolute right-0 top-0 flex h-11 w-11 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]"
-              >
-                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
-
-          <Button type="submit" size="lg" className="w-full" disabled={busy}>
-            {busy ? "Please wait..." : mode === "signin" ? "Sign in" : "Create account"}
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </form>
-      </Card>
-    </div>
+            <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
+              {busy ? "One moment" : mode === "signin" ? "Sign in" : "Create account"}
+            </Button>
+          </form>
+        </div>
+      </div>
+    </main>
   );
 }

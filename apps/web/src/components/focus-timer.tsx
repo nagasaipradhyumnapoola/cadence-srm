@@ -2,8 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Timer } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Sun } from "@/components/brand";
 import { useApp } from "@/components/providers";
 import { savePersonalRow, type FocusRow } from "@/lib/personal-rows";
 
@@ -99,9 +99,9 @@ export function FocusPill() {
     <Link
       href="/focus"
       aria-label={`Focus timer, ${Math.ceil(leftMs / 60000)} minutes left`}
-      className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-3 font-mono-tabular text-xs font-bold text-[var(--primary-ink)]"
+      className="mr-1 flex h-10 items-center gap-2 rounded-full bg-primary px-3 text-sm tabular-nums text-primary-foreground"
     >
-      <Timer className="h-3.5 w-3.5" /> {clock(leftMs)}
+      <Sun turning className="size-4.5" /> {clock(leftMs)}
     </Link>
   );
 }

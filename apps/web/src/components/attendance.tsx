@@ -1,4 +1,5 @@
 import React from "react";
+import { hue } from "@/lib/hue";
 import { cn } from "@/lib/utils";
 
 export interface AttendanceRow {
@@ -18,23 +19,30 @@ export function attendanceAdvice(a: Pick<AttendanceRow, "canMiss" | "mustAttend"
   return "Cannot miss any";
 }
 
-export function AttendanceItem({ row }: { row: AttendanceRow }) {
+const MOST_DOTS = 90;
+
+/** One dot per class held. Lit dots are the ones attended. */
+export function AttendanceCard({ row }: { row: AttendanceRow }) {
   const low = row.mustAttend > 0;
-  const tight = !low && row.canMiss < 3;
-  const color = low ? "var(--danger)" : tight ? "var(--warning)" : "var(--success)";
+  const dots = Math.min(row.conducted, MOST_DOTS);
+  const lit = Math.round((row.present / Math.max(1, row.conducted)) * dots);
   return (
-    <div className="px-4 py-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-semibold">{row.title}</p>
-        <p className="shrink-0 font-mono-tabular text-sm font-bold">{row.percentage}%</p>
+    <article style={hue(row.title)} className="tint flex flex-col rounded-2xl border p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-4">
+        <h3 className="line-clamp-2 min-w-0 font-sans text-sm leading-snug font-normal">{row.title}</h3>
+        <p className="num shrink-0 text-3xl text-hue">{row.percentage}%</p>
       </div>
-      <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-muted)]">
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, row.percentage)}%`, background: color }} />
-        <span className="absolute inset-y-0 left-3/4 w-0.5 bg-[var(--text)]" />
+      <div aria-hidden className="mt-4 mb-4 flex flex-wrap gap-1">
+        {Array.from({ length: dots }, (_, i) => (
+          <span key={i} className={cn("size-2 rounded-[3px]", i < lit ? "bg-hue" : "bg-foreground/12")} />
+        ))}
       </div>
-      <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-        <span className={cn(low && "font-semibold text-[var(--danger)]")}>{attendanceAdvice(row)}</span> · {row.present} of {row.conducted} classes
+      <p className="mt-auto flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className={cn(low && "text-destructive")}>{attendanceAdvice(row)}</span>
+        <span>
+          {row.present} of {row.conducted} classes
+        </span>
       </p>
-    </div>
+    </article>
   );
 }

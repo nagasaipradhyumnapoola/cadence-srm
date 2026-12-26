@@ -6,14 +6,14 @@ import { ClipboardList, Copy, Pencil, Plus, Share2, Trash2, Users } from "lucide
 import { currentTermCourses, getTodayIsoIST } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Skeleton, Textarea } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Textarea } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { examTime, useClassExams, type ClassExam, type ClassRole, type MyClass } from "@/lib/class-exams";
-import { formatDay, relativeDay } from "@/lib/utils";
+import { hue } from "@/lib/hue";
+import { cn, daysBetween, formatDay } from "@/lib/utils";
 
 const EXAM_NAMES = ["CT1", "CT2", "CT3", "Lab internal", "Model exam", "Quiz", "Review"];
 const ROLE_LABEL: Record<ClassRole, string> = { owner: "Owner", rep: "Rep", member: "Student" };
-const FIELD = "h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)]";
 
 export default function ExamsPage() {
   return (
@@ -77,7 +77,7 @@ function Exams() {
             )}
             {canEdit.size > 0 && (
               <Button onClick={() => setAdding(true)}>
-                <Plus className="h-4 w-4" /> Add exams
+                <Plus className="size-4" /> Add exams
               </Button>
             )}
           </>
@@ -86,24 +86,24 @@ function Exams() {
 
       {status === "loading" && <Skeleton className="h-64" />}
       {status === "failed" && (
-        <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="Exams did not load" description="Check your connection and try again." action={<Button onClick={() => void reload()}>Try again</Button>} />
+        <EmptyState icon={<ClipboardList className="size-5" />} title="Exams did not load" description="Check your connection and try again." action={<Button onClick={() => void reload()}>Try again</Button>} />
       )}
       {status === "not-set-up" && (
-        <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="Class exams are not switched on yet" description="The database still needs its class exams update. Ask whoever runs Cadence to apply it." />
+        <EmptyState icon={<ClipboardList className="size-5" />} title="Class exams are not switched on yet" description="The database still needs its class exams update. Ask whoever runs Cadence to apply it." />
       )}
 
       {status === "ready" && classes.length === 0 && (
-        <Card className="mx-auto max-w-lg">
+        <Card className="max-w-lg">
           <ClassStart initialCode={inviteCode} onDone={finishJoin} />
         </Card>
       )}
 
       {status === "ready" && classes.length > 0 && (
-        <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
           <div>
             {upcoming.length === 0 ? (
               <EmptyState
-                icon={<ClipboardList className="h-5 w-5" />}
+                icon={<ClipboardList className="size-5" />}
                 title="No exams coming up"
                 description={canEdit.size ? "Add the dates once and your whole class gets them." : "They appear here as soon as your class rep adds them."}
                 action={canEdit.size ? <Button onClick={() => setAdding(true)}>Add exams</Button> : undefined}
@@ -120,7 +120,7 @@ function Exams() {
               </div>
             )}
           </div>
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3">
             {classes.map((c) => (
               <ClassCard key={c.id} item={c} onManage={() => setManaging(c)} />
             ))}
@@ -131,7 +131,7 @@ function Exams() {
       <Modal open={joining && classes.length > 0} onClose={finishJoin} title="Join or create a class">
         <ClassStart initialCode={inviteCode} onDone={finishJoin} />
       </Modal>
-      <Modal open={adding} onClose={() => setAdding(false)} title="Add exams for your class" description="Fill in only the subjects that have a date." maxWidth="max-w-3xl">
+      <Modal open={adding} onClose={() => setAdding(false)} title="Add exams for your class" description="Fill in only the subjects that have a date." size="wide">
         <AddExams
           classes={classes.filter((c) => canEdit.has(c.id))}
           onDone={() => {
@@ -156,7 +156,7 @@ function Exams() {
           <Button variant="outline" onClick={() => setDeleting(null)}>
             Keep it
           </Button>
-          <Button variant="danger" onClick={() => void removeExam()}>
+          <Button variant="destructive" onClick={() => void removeExam()}>
             Remove exam
           </Button>
         </div>
@@ -179,38 +179,42 @@ function Exams() {
 
 function ExamList({ exams, today, className, canEdit, onEdit, onDelete }: { exams: ClassExam[]; today: string; className?: Map<string, string>; canEdit: Set<string>; onEdit: (e: ClassExam) => void; onDelete: (e: ClassExam) => void }) {
   return (
-    <ul className="space-y-3">
-      {exams.map((e) => (
-        <li key={e.id} className="flex gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <div className="w-14 shrink-0 text-center">
-            <p className="text-xs font-semibold text-[var(--text-muted)]">{formatDay(e.exam_date, { month: "short" })}</p>
-            <p className="font-mono-tabular text-2xl font-bold leading-tight text-[var(--text)]">{Number(e.exam_date.slice(8))}</p>
-            <p className="text-xs text-[var(--text-muted)]">{formatDay(e.exam_date, { weekday: "short" })}</p>
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <Badge tone="teal">{e.exam_name}</Badge>
-              <span className="text-xs font-semibold text-[var(--text-muted)]">{relativeDay(today, e.exam_date)}</span>
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {exams.map((e, i) => {
+        const days = daysBetween(today, e.exam_date);
+        // The next exam leads the page, filled with its subject's colour.
+        const next = i === 0 && days >= 0;
+        return (
+          <li key={e.id} style={hue(e.subject)} className={cn("flex min-w-0 flex-col rounded-2xl border p-5", next ? "lit md:col-span-2 md:p-7" : days < 0 ? "border-border" : "tint")}>
+            <div className="flex items-start justify-between gap-3">
+              <p className={next ? "" : "text-hue"}>
+                <span className={cn("num", next ? "text-7xl sm:text-8xl" : "text-5xl")}>{Math.abs(days)}</span>
+                <span className="ml-2 text-sm">{`${Math.abs(days) === 1 ? "day" : "days"}${days < 0 ? " ago" : ""}`}</span>
+              </p>
+              {canEdit.has(e.class_id) && (
+                <div className="-mt-2 -mr-2 flex shrink-0">
+                  <Button variant="ghost" size="icon" className={cn(next && "hover:bg-ink/10")} aria-label={`Edit ${e.exam_name} ${e.subject}`} onClick={() => onEdit(e)}>
+                    <Pencil />
+                  </Button>
+                  <Button variant="ghost" size="icon" className={cn(next && "hover:bg-ink/10")} aria-label={`Remove ${e.exam_name} ${e.subject}`} onClick={() => onDelete(e)}>
+                    <Trash2 />
+                  </Button>
+                </div>
+              )}
             </div>
-            <p className="mt-1 break-words text-sm font-bold text-[var(--text)]">{e.subject}</p>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">{[examTime(e), e.venue, className?.get(e.class_id)].filter(Boolean).join(" · ") || "Time not set"}</p>
-            {e.syllabus && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--text-muted)]">{e.syllabus}</p>}
-            <a href={`/study?q=${encodeURIComponent(e.course_code || e.subject)}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary-ink)] underline underline-offset-4">
-              Notes and past papers
-            </a>
-          </div>
-          {canEdit.has(e.class_id) && (
-            <div className="flex shrink-0 flex-col">
-              <Button variant="ghost" size="icon" aria-label={`Edit ${e.exam_name} ${e.subject}`} onClick={() => onEdit(e)}>
-                <Pencil className="h-4 w-4" />
-              </Button>
-              <Button variant="ghost" size="icon" aria-label={`Remove ${e.exam_name} ${e.subject}`} onClick={() => onDelete(e)}>
-                <Trash2 className="h-4 w-4" />
+            <h2 className={cn("mt-4 break-words", next ? "text-2xl sm:text-3xl" : "text-lg")}>{e.subject}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {[e.exam_name, formatDay(e.exam_date), examTime(e) || "time not set", e.venue, className?.get(e.class_id)].filter(Boolean).join(", ")}
+            </p>
+            {e.syllabus && <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap break-words">{e.syllabus}</p>}
+            <div className="mt-auto pt-4">
+              <Button size="sm" variant="outline" className={cn(next && "bg-ink text-hue hover:bg-ink/85")} asChild>
+                <a href={`/study?q=${encodeURIComponent(e.course_code || e.subject)}`}>Notes and past papers</a>
               </Button>
             </div>
-          )}
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -235,17 +239,17 @@ function ClassCard({ item, onManage }: { item: MyClass; onManage: () => void }) 
   return (
     <Card>
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 break-words text-sm font-bold">{item.name}</p>
+        <h2 className="min-w-0 text-xl break-words">{item.name}</h2>
         <Badge>{ROLE_LABEL[item.role]}</Badge>
       </div>
-      <p className="mt-3 text-xs text-[var(--text-muted)]">Class code</p>
-      <p className="select-all font-mono-tabular text-lg font-bold">{item.joinCode}</p>
+      <p className="mt-3 text-sm text-muted-foreground">Class code</p>
+      <p className="select-all num mt-1 text-3xl tracking-wide">{item.joinCode}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={() => void share()}>
-          <Share2 className="h-4 w-4" /> Invite
+          <Share2 className="size-4" /> Invite
         </Button>
         <Button size="sm" variant="outline" onClick={onManage}>
-          <Users className="h-4 w-4" /> People
+          <Users className="size-4" /> People
         </Button>
       </div>
     </Card>
@@ -272,18 +276,18 @@ function ClassStart({ initialCode, onDone }: { initialCode: string; onDone: () =
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void call("join_class", { p_code: code });
         }}
       >
-        <label htmlFor="class-code" className="text-sm font-bold">
+        <label htmlFor="class-code" className="leading-snug">
           Join with your class code
         </label>
         <div className="mt-2 flex gap-2">
-          <Input id="class-code" required value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} className="font-mono-tabular uppercase" />
+          <Input id="class-code" required value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} className="uppercase" />
           <Button type="submit" disabled={busy || !code.trim()}>
             Join
           </Button>
@@ -294,12 +298,12 @@ function ClassStart({ initialCode, onDone }: { initialCode: string; onDone: () =
           e.preventDefault();
           void call("create_class", { p_name: name });
         }}
-        className="border-t border-[var(--border)] pt-5"
+        className="border-t border-border pt-6"
       >
-        <label htmlFor="class-name" className="text-sm font-bold">
+        <label htmlFor="class-name" className="leading-snug">
           Or start your class
         </label>
-        <p className="text-xs text-[var(--text-muted)]">You can add exams, and choose others who can.</p>
+        <p className="text-sm text-muted-foreground">You can add exams, and choose others who can.</p>
         <div className="mt-2 flex gap-2">
           <Input id="class-name" required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="CSE K2, 2025 batch" />
           <Button type="submit" variant="outline" disabled={busy || name.trim().length < 2}>
@@ -308,7 +312,7 @@ function ClassStart({ initialCode, onDone }: { initialCode: string; onDone: () =
         </div>
       </form>
       {error && (
-        <p role="alert" className="text-sm font-semibold text-[var(--danger)]">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -390,22 +394,22 @@ function AddExams({ classes, onDone }: { classes: MyClass[]; onDone: () => void 
 
   return (
     <form onSubmit={submit}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {classes.length > 1 && (
-          <label className="text-xs font-semibold">
+          <label className="text-sm text-muted-foreground">
             Class
-            <select value={classId} onChange={(e) => setClassId(e.target.value)} className={`${FIELD} mt-1`}>
+            <Select value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-1.5">
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
-        <label className="text-xs font-semibold">
+        <label className="text-sm text-muted-foreground">
           Exam
-          <Input required maxLength={60} list="exam-names" value={examName} onChange={(e) => setExamName(e.target.value)} className="mt-1" />
+          <Input required maxLength={60} list="exam-names" value={examName} onChange={(e) => setExamName(e.target.value)} className="mt-1.5" />
           <datalist id="exam-names">
             {EXAM_NAMES.map((n) => (
               <option key={n} value={n} />
@@ -413,16 +417,16 @@ function AddExams({ classes, onDone }: { classes: MyClass[]; onDone: () => void 
           </datalist>
         </label>
       </div>
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 flex flex-col gap-3">
         {rows.map((r, i) => (
-          <fieldset key={r.key} className="rounded-2xl border border-[var(--border)] p-3">
+          <fieldset key={r.key} className="rounded-2xl bg-foreground/[0.04] p-4">
             <legend className="sr-only">Exam {i + 1}</legend>
-            <label className="block text-xs font-semibold">
+            <label className="block text-sm text-muted-foreground">
               Subject
-              <Input maxLength={160} value={r.subject} onChange={(e) => set(r.key, { subject: e.target.value })} className="mt-1" />
+              <Input maxLength={160} value={r.subject} onChange={(e) => set(r.key, { subject: e.target.value })} className="mt-1.5" />
             </label>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <label className="col-span-2 text-xs font-semibold sm:col-span-1">
+              <label className="col-span-2 text-sm text-muted-foreground sm:col-span-1">
                 Date
                 <Input
                   type="date"
@@ -432,30 +436,30 @@ function AddExams({ classes, onDone }: { classes: MyClass[]; onDone: () => void 
                     const earlier = rows.slice(0, i).reverse().find((x) => x.date && x.start);
                     set(r.key, { date: e.target.value, ...(!r.start && earlier ? { start: earlier.start, end: earlier.end } : {}) });
                   }}
-                  className="mt-1"
+                  className="mt-1.5"
                 />
               </label>
-              <label className="text-xs font-semibold">
+              <label className="text-sm text-muted-foreground">
                 Starts
-                <Input type="time" value={r.start} onChange={(e) => set(r.key, { start: e.target.value })} className="mt-1" />
+                <Input type="time" value={r.start} onChange={(e) => set(r.key, { start: e.target.value })} className="mt-1.5" />
               </label>
-              <label className="text-xs font-semibold">
+              <label className="text-sm text-muted-foreground">
                 Ends
-                <Input type="time" value={r.end} onChange={(e) => set(r.key, { end: e.target.value })} className="mt-1" />
+                <Input type="time" value={r.end} onChange={(e) => set(r.key, { end: e.target.value })} className="mt-1.5" />
               </label>
-              <label className="col-span-2 text-xs font-semibold sm:col-span-1">
+              <label className="col-span-2 text-sm text-muted-foreground sm:col-span-1">
                 Room
-                <Input maxLength={120} value={r.venue} onChange={(e) => set(r.key, { venue: e.target.value })} className="mt-1" />
+                <Input maxLength={120} value={r.venue} onChange={(e) => set(r.key, { venue: e.target.value })} className="mt-1.5" />
               </label>
             </div>
           </fieldset>
         ))}
       </div>
       <Button variant="ghost" className="mt-2" onClick={() => setRows((p) => [...p, emptyRow()])}>
-        <Plus className="h-4 w-4" /> Another subject
+        <Plus className="size-4" /> Another subject
       </Button>
       {error && (
-        <p role="alert" className="mt-2 text-sm font-semibold text-[var(--danger)]">
+        <p role="alert" className="mt-2 text-sm text-destructive">
           {error}
         </p>
       )}
@@ -483,7 +487,7 @@ function EditExam({ exam, onDone }: { exam: ClassExam; onDone: () => void }) {
   const bind = (key: keyof typeof form) => ({
     value: form[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
-    className: "mt-1",
+    className: "mt-1.5",
   });
 
   async function submit(e: React.FormEvent) {
@@ -511,19 +515,19 @@ function EditExam({ exam, onDone }: { exam: ClassExam; onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-xs font-semibold">Exam<Input required maxLength={60} {...bind("exam_name")} /></label>
-        <label className="text-xs font-semibold">Date<Input required type="date" {...bind("exam_date")} /></label>
+        <label className="text-sm text-muted-foreground">Exam<Input required maxLength={60} {...bind("exam_name")} /></label>
+        <label className="text-sm text-muted-foreground">Date<Input required type="date" {...bind("exam_date")} /></label>
       </div>
-      <label className="block text-xs font-semibold">Subject<Input required maxLength={160} {...bind("subject")} /></label>
+      <label className="block text-sm text-muted-foreground">Subject<Input required maxLength={160} {...bind("subject")} /></label>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-xs font-semibold">Starts<Input type="time" {...bind("start_time")} /></label>
-        <label className="text-xs font-semibold">Ends<Input type="time" {...bind("end_time")} /></label>
+        <label className="text-sm text-muted-foreground">Starts<Input type="time" {...bind("start_time")} /></label>
+        <label className="text-sm text-muted-foreground">Ends<Input type="time" {...bind("end_time")} /></label>
       </div>
-      <label className="block text-xs font-semibold">Room<Input maxLength={120} {...bind("venue")} /></label>
-      <label className="block text-xs font-semibold">Syllabus<Textarea maxLength={2000} placeholder="Units 1 and 2" {...bind("syllabus")} /></label>
-      {error && <p role="alert" className="text-sm font-semibold text-[var(--danger)]">{error}</p>}
+      <label className="block text-sm text-muted-foreground">Room<Input maxLength={120} {...bind("venue")} /></label>
+      <label className="block text-sm text-muted-foreground">Syllabus<Textarea maxLength={2000} placeholder="Units 1 and 2" {...bind("syllabus")} /></label>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" className="w-full" disabled={busy}>Save for the class</Button>
     </form>
   );
@@ -563,9 +567,9 @@ function ManageClass({ item, onLeft, onChanged }: { item: MyClass; onLeft: () =>
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="select-all font-mono-tabular text-lg font-bold">{code}</span>
+        <span className="select-all num text-3xl tracking-wide">{code}</span>
         <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(inviteLink(code)).then(() => toast("Invite link copied", "success"))}>
-          <Copy className="h-4 w-4" /> Copy invite
+          <Copy className="size-4" /> Copy invite
         </Button>
         {owner && (
           <Button
@@ -584,9 +588,9 @@ function ManageClass({ item, onLeft, onChanged }: { item: MyClass; onLeft: () =>
           </Button>
         )}
       </div>
-      <h3 className="mt-4 text-sm font-bold">People {people ? `(${people.length})` : ""}</h3>
+      <h3 className="mt-6 text-xl">People {people ? `(${people.length})` : ""}</h3>
       {!people && <Skeleton className="mt-2 h-24" />}
-      <ul className="mt-1 max-h-[45dvh] divide-y divide-[var(--border)] overflow-y-auto">
+      <ul className="mt-1 max-h-[45dvh] divide-y divide-border overflow-y-auto">
         {people?.map((p) => (
           <li key={p.user_id} className="flex min-h-14 items-center gap-2 py-1.5">
             <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -594,23 +598,23 @@ function ManageClass({ item, onLeft, onChanged }: { item: MyClass; onLeft: () =>
               {p.user_id === user?.id && " (you)"}
             </span>
             {owner && p.role !== "owner" ? (
-              <select
+              <Select
                 aria-label={`Role for ${p.full_name}`}
                 value={p.role}
                 onChange={(e) => void run("set_class_role", { p_class_id: item.id, p_user_id: p.user_id, p_role: e.target.value }).then(load)}
-                className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 text-sm"
+                
               >
                 <option value="member">Student</option>
                 <option value="rep">Rep, can add exams</option>
                 <option value="removed">Remove from class</option>
-              </select>
+              </Select>
             ) : (
               <Badge>{ROLE_LABEL[p.role]}</Badge>
             )}
           </li>
         ))}
       </ul>
-      <div className="mt-4 border-t border-[var(--border)] pt-4">
+      <div className="mt-4 border-t border-border pt-4">
         {leaving ? (
           <div>
             <p className="text-sm">
@@ -621,7 +625,7 @@ function ManageClass({ item, onLeft, onChanged }: { item: MyClass; onLeft: () =>
                   : "Its exams will leave your calendar."}
             </p>
             <div className="mt-3 flex gap-2">
-              <Button variant="danger" onClick={() => void run("leave_class", { p_class_id: item.id }).then((d) => d && onLeft())}>
+              <Button variant="destructive" onClick={() => void run("leave_class", { p_class_id: item.id }).then((d) => d && onLeft())}>
                 Leave class
               </Button>
               <Button variant="outline" onClick={() => setLeaving(false)}>

@@ -2,18 +2,22 @@
   "expo": {
     "name": "Cadence SRM",
     "slug": "cadence-srm",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
     "scheme": "cadence",
     "splash": {
-      "backgroundColor": "#0D9488"
+      "image": "./assets/adaptive-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#100F0E"
     },
     "android": {
       "package": "in.edu.srmist.cadence",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#0D9488"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#E9A98A"
       },
       "permissions": [
         "INTERNET",

@@ -3,8 +3,10 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowUp, ExternalLink, History, Loader2, Plus, RotateCcw, Square } from "lucide-react";
+import { ArrowUp, ExternalLink, History, Plus, RotateCcw, Square } from "lucide-react";
+import { Sun } from "@/components/brand";
 import { AppShell } from "@/components/app-shell";
+import { InBrowser } from "@/components/in-browser";
 import { Markdown } from "@/components/markdown";
 import { useApp } from "@/components/providers";
 import { Button, Modal, PageHeader, Skeleton } from "@/components/ui";
@@ -37,9 +39,12 @@ const MAX_LENGTH = 2000;
 export default function AssistantPage() {
   return (
     <AppShell allowGuest>
-      <Suspense fallback={<Skeleton className="h-64" />}>
-        <Assistant />
-      </Suspense>
+      {/* Drawn once the browser knows who is signed in, since the page differs for guests. */}
+      <InBrowser>
+        <Suspense fallback={<Skeleton className="h-64" />}>
+          <Assistant />
+        </Suspense>
+      </InBrowser>
     </AppShell>
   );
 }
@@ -165,20 +170,20 @@ function Assistant() {
   const lastQuestion = messages.findLast((m) => m.role === "user")?.content;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-13rem)] max-w-3xl flex-col md:min-h-[calc(100dvh-9rem)]">
+    <div className="flex min-h-[calc(100dvh-13rem)] w-full max-w-4xl flex-col md:min-h-[calc(100dvh-9rem)]">
       <PageHeader
-        title="Ask Cadence"
+        title="Ask"
         subtitle={messages.length ? undefined : "Answers from your timetable, the SRM calendar, the library and the web."}
         actions={
           <>
             {user && (
               <Button variant="ghost" size="sm" onClick={() => void openHistory()}>
-                <History className="h-4 w-4" /> Past chats
+                <History className="size-4" /> Past chats
               </Button>
             )}
             {messages.length > 0 && (
               <Button variant="outline" size="sm" onClick={startNew}>
-                <Plus className="h-4 w-4" /> New chat
+                <Plus className="size-4" /> New chat
               </Button>
             )}
           </>
@@ -186,25 +191,25 @@ function Assistant() {
       />
 
       {messages.length === 0 && !busy ? (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {SUGGESTIONS.map((s) => (
             <li key={s}>
-              <button type="button" onClick={() => void ask(s, null)} className="min-h-14 w-full cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-sm font-semibold hover:border-[var(--primary)]">
+              <button type="button" onClick={() => void ask(s, null)} className="press flex h-full min-h-32 w-full cursor-pointer flex-col justify-end rounded-2xl bg-card p-4 text-left leading-snug transition-colors hover:bg-muted sm:p-5">
                 {s}
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <div role="log" aria-label="Conversation" className="space-y-5">
+        <div role="log" aria-label="Conversation" className="flex flex-col gap-7">
           {messages.map((m) =>
             m.role === "user" ? (
-              <p key={m.id} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[var(--primary-soft)] px-4 py-2.5 text-sm">
+              <p key={m.id} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-md bg-primary px-5 py-3 leading-relaxed text-primary-foreground">
                 {m.content}
               </p>
             ) : (
-              <div key={m.id} className="text-sm leading-relaxed">
-                {m.failed ? <p role="alert" className="font-semibold text-[var(--danger)]">{m.content}</p> : <Markdown text={m.content} />}
+              <div key={m.id} className="leading-[1.75]">
+                {m.failed ? <p role="alert" className="font-semibold text-destructive">{m.content}</p> : <Markdown text={m.content} />}
                 {m.failed && lastQuestion && (
                   <Button
                     variant="outline"
@@ -215,7 +220,7 @@ function Assistant() {
                       void ask(lastQuestion, threadId);
                     }}
                   >
-                    <RotateCcw className="h-4 w-4" /> Try again
+                    <RotateCcw className="size-4" /> Try again
                   </Button>
                 )}
                 <Sources sources={m.sources ?? []} />
@@ -223,8 +228,8 @@ function Assistant() {
             )
           )}
           {busy && (
-            <p role="status" className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
-              <Loader2 className="h-4 w-4 animate-spin" /> {step}
+            <p role="status" className="flex items-center gap-3 text-muted-foreground">
+              <Sun className="sun-turning-fast size-7" /> {step}
             </p>
           )}
         </div>
@@ -236,7 +241,7 @@ function Assistant() {
           e.preventDefault();
           void ask(input, threadId);
         }}
-        className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] mt-auto flex items-end gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-lg focus-within:border-[var(--primary)] md:bottom-4"
+        className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mt-auto flex items-end gap-2 rounded-[1.75rem] border border-transparent bg-muted p-1.5 focus-within:border-primary md:bottom-5"
       >
         <textarea
           ref={inputRef}
@@ -252,12 +257,12 @@ function Assistant() {
               void ask(input, threadId);
             }
           }}
-          className="min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] sm:text-sm"
+          className="min-h-11 flex-1 resize-none bg-transparent px-4 py-2.5 text-base text-foreground outline-none placeholder:text-muted-foreground"
         />
         {busy ? (
-          <Button size="icon" variant="secondary" aria-label="Stop" onClick={stop}><Square className="h-4 w-4 fill-current" /></Button>
+          <Button size="icon" variant="secondary" aria-label="Stop" onClick={stop}><Square className="size-4 fill-current" /></Button>
         ) : (
-          <Button type="submit" size="icon" aria-label="Send" disabled={!input.trim()}><ArrowUp className="h-5 w-5" /></Button>
+          <Button type="submit" size="icon" aria-label="Send" disabled={!input.trim()}><ArrowUp className="size-5" /></Button>
         )}
       </form>
 
@@ -265,14 +270,14 @@ function Assistant() {
         {!threads ? (
           <Skeleton className="h-32" />
         ) : threads.length === 0 ? (
-          <p className="text-sm text-[var(--text-muted)]">No chats yet.</p>
+          <p className="text-sm text-muted-foreground">No chats yet.</p>
         ) : (
           <ul className="-mx-2">
             {threads.map((t) => (
               <li key={t.id}>
-                <button type="button" onClick={() => void openThread(t.id)} className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-left hover:bg-[var(--surface-muted)]">
-                  <span className="block truncate text-sm font-semibold">{t.title}</span>
-                  <span className="text-xs text-[var(--text-muted)]">{formatIstDateTime(t.updated_at)}</span>
+                <button type="button" onClick={() => void openThread(t.id)} className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-left hover:bg-muted">
+                  <span className="block truncate leading-snug">{t.title}</span>
+                  <span className="text-sm text-muted-foreground">{formatIstDateTime(t.updated_at)}</span>
                 </button>
               </li>
             ))}
@@ -286,7 +291,7 @@ function Assistant() {
 function Sources({ sources }: { sources: Source[] }) {
   const linked = sources.filter((s): s is { title: string; url: string } => Boolean(s.url && /^(https?:\/\/|\/(?![/\\]))/.test(s.url)));
   if (!linked.length) return null;
-  const style = "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--text)]";
+  const style = "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-foreground/[0.07] px-3 text-sm text-muted-foreground hover:bg-foreground/[0.12] hover:text-foreground";
   return (
     <ul aria-label="Sources" className="mt-3 flex flex-wrap gap-2">
       {linked.map((s) => (
@@ -295,7 +300,7 @@ function Sources({ sources }: { sources: Source[] }) {
             <Link href={s.url} className={style}><span className="truncate">{s.title}</span></Link>
           ) : (
             <a href={s.url} target="_blank" rel="noopener noreferrer" className={style}>
-              <span className="truncate">{s.title}</span> <ExternalLink className="h-3 w-3 shrink-0" />
+              <span className="truncate">{s.title}</span> <ExternalLink className="size-3 shrink-0" />
             </a>
           )}
         </li>

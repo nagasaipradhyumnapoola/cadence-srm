@@ -25,43 +25,43 @@ export function DocViewer({ file, onClose, saved, onToggleSave }: { file: Viewer
   useEffect(() => setFailed(false), [file]);
   if (!file) return null;
   const isPdf = file.kind === "pdf" && file.embed;
-  const icon = "flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]";
+  const icon = "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground";
 
   return (
-    <div ref={boxRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={file.name} className="fixed inset-0 z-[80] flex flex-col bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] outline-none">
-      <div className="flex items-center gap-1 border-b border-[var(--border)] py-1 pl-4 pr-1">
+    <div ref={boxRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={file.name} className="fixed inset-0 z-[80] flex flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] outline-none">
+      <div className="flex items-center gap-1 border-b border-border py-1.5 pl-5 pr-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-[var(--text)]">{file.name}</p>
-          {file.detail && <p className="truncate text-xs text-[var(--text-muted)]">{file.detail}</p>}
+          <p className="truncate text-sm leading-snug">{file.name}</p>
+          {file.detail && <p className="truncate text-xs text-muted-foreground">{file.detail}</p>}
         </div>
         {onToggleSave && (
           <button type="button" onClick={onToggleSave} aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save for later"} className={icon}>
-            <Bookmark className={`h-5 w-5 ${saved ? "fill-current text-[var(--primary)]" : ""}`} />
+            <Bookmark className={`size-5 ${saved ? "fill-current text-primary" : ""}`} />
           </button>
         )}
         <a href={file.url} target="_blank" rel="noopener noreferrer" aria-label="Open the original" title="Open the original" className={icon}>
-          <ExternalLink className="h-5 w-5" />
+          <ExternalLink className="size-5" />
         </a>
         <button type="button" onClick={onClose} aria-label="Close" className={icon}>
-          <X className="h-5 w-5" />
+          <X className="size-5" />
         </button>
       </div>
       <div className="min-h-0 flex-1">
         {failed || !file.embed ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-            <p className="max-w-sm text-sm text-[var(--text-muted)]">
+            <p className="max-w-sm text-sm text-muted-foreground">
               {failed ? "This file did not open here. It may still open at its source." : "This one opens at its source."}
             </p>
-            <a href={file.url} target="_blank" rel="noopener noreferrer">
-              <Button>
-                <ExternalLink className="h-4 w-4" /> Open the original
-              </Button>
-            </a>
+            <Button asChild>
+              <a href={file.url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink /> Open the original
+              </a>
+            </Button>
           </div>
         ) : isPdf ? (
           <PdfReader url={file.embed} title={file.name} onFail={() => setFailed(true)} />
         ) : file.kind === "image" || file.kind === "album" ? (
-          <div className="h-full space-y-3 overflow-auto bg-[var(--surface-muted)] p-2">
+          <div className="flex h-full flex-col gap-3 overflow-auto bg-muted p-2">
             {(file.pages ?? [file.embed]).map((src, i, all) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={src} src={src} alt={all.length > 1 ? `${file.name}, picture ${i + 1} of ${all.length}` : file.name} loading={i > 1 ? "lazy" : undefined} onError={() => all.length === 1 && setFailed(true)} className="mx-auto min-h-24 max-w-full" />

@@ -170,7 +170,7 @@ export async function fetchPyqCourses(params: {
     });
     if (!res.ok) {
       const fallback = searchIndexedPyqCourses({ query: params.query, limit });
-      return { ...fallback, nextCursor: null, error: `Live PYQ API HTTP ${res.status} — showing full local index.` };
+      return { ...fallback, nextCursor: null, error: `Live PYQ API HTTP ${res.status}, showing full local index.` };
     }
     const json = (await res.json()) as {
       data?: PyqCourse[];
@@ -353,6 +353,6 @@ export function analyzePaperCoverage(papers: PyqPaper[]) {
     byExamType,
     byYear,
     topics,
-    disclaimer: "Historical paper coverage only — not a guarantee of future exam questions.",
+    disclaimer: "Historical paper coverage only, not a guarantee of future exam questions.",
   };
 }

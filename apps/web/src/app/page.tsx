@@ -2,186 +2,194 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import {
-  ArrowRight,
-  Download,
-  CalendarClock,
-  Users,
-  Sun,
-  Moon,
-  Compass,
-  GraduationCap,
-} from "lucide-react";
-import { AgentTheatre } from "@/components/agent-theatre";
-import { Button, Badge, Logo } from "@/components/ui";
+import type { DerivedClassSession } from "@cadence/shared";
+import { Sun, Wordmark } from "@/components/brand";
+import { DayArc } from "@/components/day-arc";
 import { useApp } from "@/components/providers";
+import { Button } from "@/components/ui";
+import { Marquee } from "@/components/ui/marquee";
+import { NumberTicker } from "@/components/ui/number-ticker";
+import { hue } from "@/lib/hue";
+import type { LibrarySubjectSummary } from "@/lib/study-library-types";
+import { cn } from "@/lib/utils";
 
-interface LiveStats {
+interface Live {
   day_order: number | null;
-  today_ist: string;
   today_status: string;
-  database?: { calendar_rows: number; verified_events: number };
-  pyq_api?: { ok: boolean; indexed_courses?: number };
+  database?: { verified_events: number };
 }
 
+interface Library {
+  subjects: LibrarySubjectSummary[];
+  info: { files: number; subjects: number };
+}
+
+/** An example day for the picture of the arc. */
+const EXAMPLE_NOW = Date.parse("2026-08-04T10:40:00+05:30");
+const EXAMPLE_DAY = [
+  ["08:00", "08:50", "Probability and Queueing Theory"],
+  ["08:50", "09:40", "Design and Analysis of Algorithms"],
+  ["10:25", "11:15", "Database Management Systems"],
+  ["11:15", "12:05", "Artificial Intelligence"],
+  ["13:25", "15:05", "Operating Systems"],
+].map(([from, to, course_title]) => ({ starts_at: `2026-08-04T${from}:00+05:30`, ends_at: `2026-08-04T${to}:00+05:30`, course_title })) as DerivedClassSession[];
+
 export default function LandingPage() {
-  const { theme, toggleTheme, user } = useApp();
-  const [live, setLive] = useState<LiveStats | null>(null);
+  const { user } = useApp();
+  const [live, setLive] = useState<Live | null>(null);
+  const [library, setLibrary] = useState<Library | null>(null);
+  const start = user ? "/today" : "/auth";
 
   useEffect(() => {
-    fetch("/api/v1/health")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setLive(d))
-      .catch(() => {});
+    const read = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    void read("/api/v1/health").then(setLive);
+    void read("/api/v1/library").then((d) => d?.info && setLibrary(d));
   }, []);
 
+  const facts = [
+    { value: live?.day_order, label: "is today's day order" },
+    { value: library?.info.files, label: "papers and notes" },
+    { value: library?.info.subjects, label: "subjects" },
+    { value: live?.database?.verified_events, label: "events around KTR" },
+  ].filter((f): f is { value: number; label: string } => Boolean(f.value));
+
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] font-mono-tabular text-xs font-black text-white dark:text-[#042f2e]">
-              C.
-            </div>
-            <span className="text-sm font-extrabold tracking-tight">Cadence</span>
+    <div className="min-h-dvh overflow-x-clip">
+      <header className="absolute inset-x-0 top-0 z-20 pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
+          <Link href="/" aria-label="Cadence" className="flex h-11 items-center gap-2.5">
+            <Sun className="size-11" />
+            <Wordmark aria-hidden className="h-6" />
           </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/downloads" className="hidden h-10 items-center px-2 text-xs min-[360px]:flex font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
-              Downloads
-            </Link>
-            <button
-              type="button"
-              aria-label="Toggle theme"
-              onClick={toggleTheme}
-              className="cursor-pointer rounded-lg p-3 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-            >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <Link href={user ? "/today" : "/auth"}>
-              <Button size="sm" className="whitespace-nowrap">
-                {user ? "Open" : "Sign in"}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
-          </div>
+          <nav aria-label="Main" className="flex items-center gap-1">
+            <Button variant="ghost" className="hidden text-foreground sm:inline-flex" asChild>
+              <Link href="/study">Library</Link>
+            </Button>
+            <Button variant="ghost" className="hidden text-foreground sm:inline-flex" asChild>
+              <Link href="/downloads">Get the apps</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href={start}>{user ? "Open" : "Sign in"}</Link>
+            </Button>
+          </nav>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="mx-auto grid max-w-5xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-12 md:items-center md:py-24">
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="md:col-span-7"
-        >
-          <Badge tone="amber" className="mb-4">
-            {live?.day_order ? `Day Order ${live.day_order}` : live?.today_status === "holiday" ? "Holiday" : "SRMIST KTR"}
-          </Badge>
-
-          <h1 className="text-balance text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
-            Schedule around <span className="text-[var(--primary)]">campus life.</span>
-          </h1>
-          <p className="mt-4 max-w-md text-base text-[var(--text-muted)]">
-            Classes, exam dates, notes, past papers, tasks, and meetings in one place, on web, Android, and Windows.
-          </p>
-
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link href={user ? "/today" : "/auth"}>
-              <Button size="lg" className="whitespace-nowrap">
-                Get started
-                <ArrowRight className="h-4 w-4" />
+      <main>
+        <section className="relative flex min-h-[max(38rem,100svh)] flex-col overflow-hidden">
+          {/* The sun comes up behind the page. */}
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-3/4 bg-[radial-gradient(60%_70%_at_50%_100%,color-mix(in_oklab,var(--primary)_22%,transparent),transparent)]" />
+          <Sun turning className="absolute left-1/2 top-[max(31.5rem,calc(17svh+24rem))] size-[max(44rem,min(92vw,64rem))] -translate-x-1/2" />
+          <div className="relative mx-auto flex w-full max-w-5xl flex-col items-center px-5 pt-32 text-center sm:px-8 sm:pt-[17svh]">
+            <h1 className="max-w-[13ch] text-[clamp(2.5rem,7.6vw,6rem)] leading-none">Your day at SRM, in order</h1>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-pretty text-muted-foreground">
+              Classes, exam dates, past papers, notes and tasks for SRMIST Kattankulathur students.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Button size="lg" asChild>
+                <Link href={start}>{user ? "Open Cadence" : "Get started"}</Link>
               </Button>
-            </Link>
-            <Link href="/downloads">
-              <Button size="lg" variant="outline" className="whitespace-nowrap">
-                <Download className="h-4 w-4" />
-                Downloads
+              <Button size="lg" variant="outline" asChild>
+                <Link href="/study">Browse the library</Link>
               </Button>
-            </Link>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.4, delay: 0.08 }}
-          className="md:col-span-5"
-        >
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
-            <div className="flex items-center gap-3 pb-4">
-              <Logo />
-              <div>
-                <p className="text-sm font-bold">Today on campus</p>
-                <p className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
-                  {live?.today_ist ?? "SRMIST KTR"} · {live?.day_order ? `DO ${live.day_order}` : live?.today_status === "holiday" ? "Holiday" : "Live"}
-                </p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--border)] pt-4">
-              <div className="rounded-xl bg-[var(--bg)] p-3">
-                <p className="font-mono-tabular text-xl font-extrabold text-[var(--primary)]">
-                  {live?.database?.verified_events ?? "—"}
-                </p>
-                <p className="text-[11px] text-[var(--text-muted)]">Events</p>
-              </div>
-              <div className="rounded-xl bg-[var(--bg)] p-3">
-                <p className="font-mono-tabular text-xl font-extrabold text-[var(--accent)]">
-                  {live?.pyq_api?.indexed_courses ? live.pyq_api.indexed_courses.toLocaleString() : "—"}
-                </p>
-                <p className="text-[11px] text-[var(--text-muted)]">PYQ Courses</p>
-              </div>
             </div>
           </div>
-        </motion.div>
-      </section>
+        </section>
 
-      {/* Core 4 */}
-      <section className="mx-auto max-w-5xl px-4 pb-12 sm:px-6">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { icon: CalendarClock, title: "Scheduling", desc: "Shareable conflict-free links.", href: "/scheduling" },
-            { icon: Users, title: "Contacts", desc: "Notes, history & follow-ups.", href: "/contacts" },
-            { icon: Compass, title: "Discover", desc: "SRM & Chennai events.", href: "/discover" },
-            { icon: GraduationCap, title: "Study library", desc: "Notes and past papers.", href: "/study" },
-          ].map((f) => {
-            const Icon = f.icon;
-            return (
-              <Link
-                key={f.title}
-                href={f.href}
-                className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-all hover:border-[var(--primary)]/50"
-              >
-                <Icon className="h-5 w-5 text-[var(--primary)]" />
-                <h2 className="mt-3 text-sm font-bold">{f.title}</h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">{f.desc}</p>
-              </Link>
-            );
-          })}
+        {facts.length > 0 && (
+          <section aria-label="Cadence right now" className="relative bg-background">
+            <dl className="mx-auto grid max-w-7xl grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+              {facts.map((f, i) => (
+                <div key={f.label} className={cn("flex flex-col-reverse justify-end px-5 py-8 sm:px-8 sm:py-12", i % 2 === 1 && "border-l border-foreground/[0.07]", i === 2 && "lg:border-l", i > 1 && "border-t border-foreground/[0.07] lg:border-t-0")}>
+                  <dt className="mt-2 text-sm text-muted-foreground">{f.label}</dt>
+                  <dd className="num text-4xl sm:text-6xl">
+                    <NumberTicker value={f.value} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        <div className="mx-auto flex max-w-7xl flex-col gap-24 px-5 py-24 sm:gap-36 sm:px-8 sm:py-36">
+          <Feature title="See the whole day at once" text="Each class sits where the sun will be when it starts. Cadence knows the day order, your batch and your room.">
+            <DayArc classes={EXAMPLE_DAY} now={EXAMPLE_NOW}>
+              <p className="text-sm text-muted-foreground">Ends in 35 min</p>
+              <p className="mt-1 font-display text-xl font-bold sm:text-2xl">Database Management Systems</p>
+            </DayArc>
+          </Feature>
+
+          <Feature flip title="One person adds the exam, the whole class has it" text="Your class rep enters each internal exam once. It lands in every classmate's calendar with the room and the syllabus.">
+            <div className="grid grid-cols-2 gap-3">
+              <ExamPicture days={4} subject="Operating Systems" detail="CT2, Mon, 10 Aug" className="lit col-span-2" />
+              <ExamPicture days={6} subject="Artificial Intelligence" detail="CT2, Wed, 12 Aug" className="tint" />
+              <ExamPicture days={9} subject="Design and Analysis of Algorithms" detail="CT2, Sat, 15 Aug" className="tint" />
+            </div>
+          </Feature>
+
+          <Feature title="Ask, and it looks it up" text="Cadence reads your timetable, the SRM calendar, the library and the web, then shows where the answer came from.">
+            <ul className="flex flex-col items-end gap-3">
+              {["When are the semester results coming?", "How many classes can I miss?", "Find DBMS unit 3 notes"].map((q) => (
+                <li key={q}>
+                  <Link href={`/assistant?q=${encodeURIComponent(q)}`} className="press block rounded-3xl rounded-br-md bg-primary px-6 py-4 text-primary-foreground sm:text-lg">
+                    {q}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Feature>
         </div>
-      </section>
 
-      {/* Compact Smart Features */}
-      <section className="mx-auto max-w-5xl px-4 pb-14 sm:px-6">
-        <AgentTheatre />
-      </section>
+        {library && (
+          <section aria-label="Subjects in the library" className="border-y border-border py-6">
+            <Marquee pauseOnHover repeat={2} className="[--duration:90s] [--gap:3rem]">
+              {library.subjects.filter((s) => s.name.length < 34).slice(0, 24).map((s) => (
+                <Link key={s.slug} href={`/study?subject=${s.slug}`} style={hue(s.name)} className="flex min-h-11 items-center font-display text-3xl font-bold whitespace-nowrap text-hue sm:text-5xl">
+                  {s.name}
+                </Link>
+              ))}
+            </Marquee>
+          </section>
+        )}
+      </main>
 
-      {/* Sleek Download Strip */}
-      <footer className="border-t border-[var(--border)]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-7 sm:px-6">
-          <div className="flex items-center gap-3">
-            <p className="text-sm font-semibold">Cadence for Android & Windows</p>
-          </div>
-          <Link href="/downloads" className="shrink-0">
-            <Button size="sm" variant="accent" className="whitespace-nowrap">
-              <Download className="h-3.5 w-3.5 shrink-0" />
-              Get Apps
-            </Button>
-          </Link>
+      <footer className="mx-auto max-w-7xl px-5 pt-20 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 sm:pt-32">
+        <Wordmark className="h-auto w-full" />
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-sm text-muted-foreground">
+          <p>Not an official SRMIST site.</p>
+          <nav aria-label="More" className="-mx-3 flex flex-wrap">
+            {[["Library", "/study"], ["Android and Windows", "/downloads"], ["Sign in", "/auth"]].map(([label, href]) => (
+              <Link key={href} href={href} className="flex min-h-11 items-center px-3 hover:text-foreground">
+                {label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function Feature({ title, text, flip = false, children }: { title: string; text: string; flip?: boolean; children: React.ReactNode }) {
+  return (
+    <section className="grid grid-cols-1 items-center gap-10 md:grid-cols-2 md:gap-16">
+      <div className={cn(flip && "md:order-2")}>
+        <h2 className="text-3xl sm:text-4xl lg:text-5xl">{title}</h2>
+        <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">{text}</p>
+      </div>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+function ExamPicture({ days, subject, detail, className }: { days: number; subject: string; detail: string; className: string }) {
+  return (
+    <div style={hue(subject)} className={cn("flex flex-col rounded-2xl border p-5", className)}>
+      <p>
+        <span className={cn("num", className.includes("lit") ? "text-7xl" : "text-5xl text-hue")}>{days}</span> <span className="text-sm">days</span>
+      </p>
+      <p className="mt-5 font-display text-xl leading-tight font-bold">{subject}</p>
+      <p className="mt-1.5 text-sm text-muted-foreground">{detail}</p>
     </div>
   );
 }

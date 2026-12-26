@@ -1,5 +1,9 @@
-import React from "react";
-import { Check } from "lucide-react";
+"use client";
+
+import React, { useRef } from "react";
+import { Checkbox } from "@/components/ui";
+import ClickSpark, { type ClickSparkHandle } from "@/components/ui/click-spark";
+import { hueFor } from "@/lib/hue";
 import type { TaskRow } from "@/lib/personal-rows";
 import { cn, daysBetween, formatDay, formatIstTime, istDate } from "@/lib/utils";
 
@@ -13,27 +17,22 @@ export function dueLabel(iso: string, today: string): string {
 }
 
 export function TaskItem({ task, today, onToggle, children }: { task: TaskRow; today: string; onToggle: () => void; children?: React.ReactNode }) {
+  const spark = useRef<ClickSparkHandle>(null);
   const done = Boolean(task.done_at);
   const late = !done && task.due_at !== null && istDate(task.due_at) < today;
   return (
-    <div className="flex min-h-14 items-center pr-1">
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={done}
-        aria-label={done ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`}
-        onClick={onToggle}
-        className="flex h-12 w-13 shrink-0 cursor-pointer items-center justify-center"
-      >
-        <span className={cn("flex h-6 w-6 items-center justify-center rounded-lg border-2", done ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--surface)]" : "border-[var(--text-muted)]")}>
-          {done && <Check className="h-4 w-4" strokeWidth={3} />}
-        </span>
-      </button>
-      <div className="min-w-0 flex-1 py-2.5">
-        <p className={cn("break-words text-sm font-semibold", done && "text-[var(--text-muted)] line-through")}>{task.title}</p>
+    <div className="flex min-h-15 items-center pr-1.5">
+      <ClickSpark ref={spark} disabled={done} sparkColor={hueFor(task.course_code ?? task.title)} sparkCount={12} sparkRadius={26} sparkSize={9} className="!size-auto shrink-0">
+        {/* The label makes the whole square around the box count as the box. */}
+        <label className="flex size-13 cursor-pointer items-center justify-center">
+          <Checkbox checked={done} onCheckedChange={onToggle} aria-label={done ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`} />
+        </label>
+      </ClickSpark>
+      <div className="min-w-0 flex-1 py-3">
+        <p className={cn("leading-snug break-words", done && "text-muted-foreground line-through")}>{task.title}</p>
         {(task.due_at || task.course_code || task.important) && (
-          <p className={cn("text-xs", late ? "font-semibold text-[var(--danger)]" : "text-[var(--text-muted)]")}>
-            {[task.important && "Important", task.due_at && dueLabel(task.due_at, today), task.course_code].filter(Boolean).join(" · ")}
+          <p className={cn("mt-1 text-xs", late ? "text-destructive" : "text-muted-foreground")}>
+            {[task.important && "Important", task.due_at && (late ? `Was due ${dueLabel(task.due_at, today)}` : dueLabel(task.due_at, today)), task.course_code].filter(Boolean).join(", ")}
           </p>
         )}
       </div>

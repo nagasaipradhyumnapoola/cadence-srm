@@ -1,50 +1,114 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+/* Cadence is dark only. The class stays on <html> so component code written for a dark variant applies. */
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant data-open (&:where([data-state="open"]));
+@custom-variant data-closed (&:where([data-state="closed"]));
+@custom-variant data-checked (&:where([data-state="checked"]));
+@custom-variant data-unchecked (&:where([data-state="unchecked"]));
+@custom-variant data-active (&:where([data-state="active"]));
+@custom-variant data-selected (&:where([data-selected="true"]));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
 
 :root {
-  --bg: #fafaf7;
-  --surface: #ffffff;
-  --surface-muted: #f2f1eb;
-  --border: #e5e3d8;
-  --text: #111618;
-  --text-muted: #556066;
-  --primary: #0f766e;
-  --primary-hover: #115e59;
-  --primary-soft: #ccfbf1;
-  --primary-ink: #042f2e;
-  --accent: #c2410c;
-  --accent-soft: #ffedd5;
-  --warning: #b45309;
-  --danger: #dc2626;
-  --success: #047857;
-  --unknown: #64748b;
-  --radius: 14px;
+  color-scheme: dark;
+
+  /* Warm charcoal. Pure black next to bright text is hard on the eyes. */
+  --bg: #100f0e;
+  --surface: #1b1918;
+  --surface-muted: #292523;
+  --border: #332e2b;
+  --text: #efe9e2;
+  --text-muted: #afa59d;
+
+  /* The sun in the logo. Used for the main action and for what is selected. */
+  --primary: #e9a98a;
+  --primary-hover: #f0bba1;
+  --primary-soft: #332822;
+  --primary-ink: #f0c2aa;
+
+  --accent: #dcc79b;
+  --accent-soft: #2e2920;
+  --warning: #dcc79b;
+  --danger: #e39a9c;
+  --success: #a9cba4;
+  --unknown: #a69b93;
+
+  /* The colour of the subject being shown. Set per element. */
+  --hue: var(--primary);
+  --ink-on-hue: #1f1611;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --radius: 1rem;
 }
 
-.dark {
-  --bg: #0b0e10;
-  --surface: #12171a;
-  --surface-muted: #192024;
-  --border: #232d33;
-  --text: #f3f5f4;
-  --text-muted: #92a0a8;
-  --primary: #2dd4bf;
-  --primary-hover: #14b8a6;
-  --primary-soft: #0b3532;
-  --primary-ink: #ccfbf1;
-  --accent: #fb923c;
-  --accent-soft: #3b1e0e;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --success: #34d399;
-  --unknown: #94a3b8;
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--ink-on-hue);
+  --color-secondary: var(--surface-muted);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-muted);
+  --color-muted-foreground: var(--text-muted);
+  /* What a pointed-at menu row uses, not the orange above. */
+  --color-accent: var(--surface-muted);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-hue: var(--hue);
+  --color-ink: var(--ink-on-hue);
+
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display--font-variation-settings: "wdth" 116;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2.25rem;
+
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
 }
 
-/* In the base layer, so border colour classes can override it. */
+@keyframes marquee {
+  to {
+    transform: translateX(calc(-100% - var(--gap)));
+  }
+}
+
+@keyframes marquee-vertical {
+  to {
+    transform: translateY(calc(-100% - var(--gap)));
+  }
+}
+
+/* In the base layer, so classes can override it. */
 @layer base {
   * {
     border-color: var(--border);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+    font-variation-settings: "wdth" 116;
+    font-weight: 750;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
   }
 }
 
@@ -52,13 +116,15 @@ html,
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 /* `hidden` here would make the body its own scroll box and stop sticky headers from sticking. */
 body {
   overflow-x: clip;
+  background-image: radial-gradient(70rem 26rem at 50% -8rem, color-mix(in oklab, var(--primary) 7%, transparent), transparent);
+  background-repeat: no-repeat;
 }
 
 /* iOS zooms the page when a focused field has text smaller than 16px. */
@@ -70,9 +136,51 @@ body {
   }
 }
 
-.font-mono-tabular {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+/* Big figures. */
+@utility num {
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  font-variation-settings: "wdth" 120;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+/* A card that glows faintly in its subject's colour. */
+@utility tint {
+  --text-muted: color-mix(in oklab, var(--text) 80%, transparent);
+  background:
+    radial-gradient(120% 150% at 100% 0%, color-mix(in oklab, var(--hue) 17%, transparent), transparent 75%),
+    color-mix(in oklab, var(--hue) 5%, var(--surface));
+  border-color: transparent;
+}
+
+/* The one card that is happening now. */
+@utility lit {
+  --text: var(--ink-on-hue);
+  --text-muted: color-mix(in oklab, var(--ink-on-hue) 82%, transparent);
+  background: linear-gradient(150deg, color-mix(in oklab, var(--hue) 88%, white), var(--hue) 75%);
+  border-color: transparent;
+  color: var(--ink-on-hue);
+}
+
+/* The logo and the main button share one soft light. */
+@utility sunlit {
+  background: linear-gradient(150deg, #f1c4ac, var(--primary) 70%);
+}
+
+@utility press {
+  transition: transform 160ms var(--ease-out);
+  &:active {
+    transform: scale(0.975);
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .unknown-hatch {
@@ -85,11 +193,18 @@ body {
   );
 }
 
-.grid-backdrop {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px);
-  background-size: 40px 40px;
+.sun-turning {
+  animation: sun-turn 60s linear infinite;
+}
+
+.sun-turning-fast {
+  animation: sun-turn 5s linear infinite;
+}
+
+@keyframes sun-turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -103,8 +218,7 @@ body {
   }
 }
 
-/* Smooth focus visibility */
-:focus-visible {
+:focus-visible:not([data-slot="command-input"]) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }

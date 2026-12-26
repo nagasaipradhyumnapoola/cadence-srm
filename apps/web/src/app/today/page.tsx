@@ -2,19 +2,22 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MapPin, Upload } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { getTodayIsoIST, parseQuickTask, type DerivedClassSession } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
-import { AttendanceItem, type AttendanceRow } from "@/components/attendance";
+import { AttendanceCard, type AttendanceRow } from "@/components/attendance";
+import { DayArc } from "@/components/day-arc";
 import { InBrowser } from "@/components/in-browser";
 import { useApp } from "@/components/providers";
 import { TaskItem, dueLabel } from "@/components/task-item";
-import { Button, Card, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Button, Card, Input, List, PageHeader, Section, Skeleton } from "@/components/ui";
+import { BorderBeam } from "@/components/ui/border-beam";
 import { PREFIX } from "@/lib/clear-rows";
 import { examTime, useClassExams } from "@/lib/class-exams";
+import { hue } from "@/lib/hue";
 import { newRow, usePersonalRows, type TaskRow } from "@/lib/personal-rows";
 import { createClient } from "@/lib/supabase/client";
-import { cn, formatDay, formatIstDateTime, formatIstTime, istDate, relativeDay } from "@/lib/utils";
+import { cn, daysBetween, formatDay, formatIstDateTime, formatIstTime, istDate, relativeDay } from "@/lib/utils";
 
 interface TodayData {
   today: string;
@@ -145,159 +148,165 @@ function Today() {
   const openTasks = tasks.rows
     .filter((t) => !t.done_at)
     .sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9") || Number(b.important) - Number(a.important));
-  const status = data && (data.day_order ? `Day order ${data.day_order}` : data.title || (data.status === "holiday" ? "Holiday" : data.status === "no_classes" ? "No classes" : "No day order today"));
+  const status = data && (data.day_order ? `day order ${data.day_order}` : (data.title || (data.status === "holiday" ? "holiday" : data.status === "no_classes" ? "no classes" : "no day order today")));
+  const pending = data?.pending_meetings ?? 0;
 
   return (
     <>
-      <PageHeader title={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} subtitle={status ?? undefined} />
-      {stale && <p role="status" className="-mt-3 mb-4 text-xs text-[var(--text-muted)]">{data ? "Showing your last saved copy. It updates when you are back online." : "Your day did not load. Check your connection."}</p>}
+      <PageHeader title={formatDay(today, { weekday: "long" })} subtitle={[formatDay(today, { day: "numeric", month: "long" }), status].filter(Boolean).join(", ")} />
+      {stale && (
+        <p role="status" className="-mt-4 mb-6 text-sm text-muted-foreground">
+          {data ? "Showing your last saved copy. It updates when you are back online." : "Your day did not load. Check your connection."}
+        </p>
+      )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="space-y-6">
-          {!data ? stale ? null : <Skeleton className="h-40" /> : <Classes data={data} now={now} today={today} />}
+      <div className="flex flex-col gap-10 lg:gap-14">
+        {data ? <Classes data={data} now={now} today={today} /> : !stale && <Skeleton className="h-80" />}
+
+        {pending > 0 && (
+          <Link href="/meetings" className="press flex min-h-16 items-center justify-between gap-4 rounded-2xl bg-primary px-5 py-3 text-primary-foreground">
+            {pending === 1 ? "1 meeting request needs an answer" : `${pending} meeting requests need an answer`}
+            <span className="font-bold">Answer</span>
+          </Link>
+        )}
+
+        <div className={cn("grid grid-cols-1 gap-10 lg:gap-8", soonExams.length > 0 && "lg:grid-cols-2")}>
           <Tasks tasks={openTasks} today={today} save={tasks.save} />
-        </div>
-        <div className="space-y-6">
           {soonExams.length > 0 && (
-            <Block title="Exams" href="/exams">
-              <Card className="divide-y divide-[var(--border)] p-0">
-                {soonExams.map((e) => (
-                  <Link key={e.id} href="/exams" className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-[var(--surface-muted)]">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{e.subject}</span>
-                      <span className="block truncate text-xs text-[var(--text-muted)]">{[e.exam_name, formatDay(e.exam_date), examTime(e), e.venue].filter(Boolean).join(" · ")}</span>
-                    </span>
-                    <span className="shrink-0 text-xs font-bold text-[var(--primary-ink)]">{relativeDay(today, e.exam_date)}</span>
-                  </Link>
-                ))}
-              </Card>
-            </Block>
-          )}
-          {data?.attendance && data.attendance.length > 0 && (
-            <Block title="Attendance" href="/academics">
-              <Card className="divide-y divide-[var(--border)] p-0">
-                {data.attendance.slice(0, 4).map((a) => (
-                  <AttendanceItem key={`${a.course_code}-${a.title}`} row={a} />
-                ))}
-              </Card>
-            </Block>
-          )}
-          {(data?.pending_meetings ?? 0) > 0 && (
-            <Link href="/meetings" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-[var(--primary)]">
-              {data?.pending_meetings === 1 ? "1 meeting request needs an answer" : `${data?.pending_meetings} meeting requests need an answer`}
-              <ArrowRight className="h-4 w-4 shrink-0" />
-            </Link>
-          )}
-          {updates.length > 0 && (
-            <Block title="Latest updates" href="/notifications">
-              <Card className="divide-y divide-[var(--border)] p-0" aria-live="polite">
-                {updates.map((u) => (
-                  <Link key={u.id} href={u.deep_link || "/notifications"} className="block px-4 py-3 hover:bg-[var(--surface-muted)]">
-                    <span className="block text-sm font-semibold">{u.title}</span>
-                    <span className="line-clamp-2 text-xs text-[var(--text-muted)]">{u.body}</span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-muted)]">{formatIstDateTime(u.created_at)}</span>
-                  </Link>
-                ))}
-              </Card>
-            </Block>
+            <Section title="Exams" href="/exams">
+              <div className="grid grid-cols-2 gap-3">
+                {soonExams.map((e) => {
+                  const days = daysBetween(today, e.exam_date);
+                  return (
+                    <Link key={e.id} href="/exams" style={hue(e.subject)} className="tint press flex min-h-44 flex-col rounded-2xl border p-4">
+                      <span className="num text-5xl text-hue">{days}</span>
+                      <span className="mt-1 text-xs text-muted-foreground">{days === 0 ? "days, it is today" : days === 1 ? "day, tomorrow" : `days, ${formatDay(e.exam_date)}`}</span>
+                      <span className="mt-auto line-clamp-2 pt-4 text-sm leading-snug">{e.subject}</span>
+                      <span className="mt-1 truncate text-xs text-muted-foreground">{[e.exam_name, examTime(e), e.venue].filter(Boolean).join(", ")}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </Section>
           )}
         </div>
+
+        {data?.attendance && data.attendance.length > 0 && (
+          <Section title="Attendance" href="/academics">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {data.attendance.slice(0, 4).map((a) => (
+                <AttendanceCard key={`${a.course_code}-${a.title}`} row={a} />
+              ))}
+            </div>
+          </Section>
+        )}
+
+        {updates.length > 0 && (
+          <Section title="Latest updates" href="/notifications">
+            <List aria-live="polite">
+              {updates.map((u) => (
+                <Link key={u.id} href={u.deep_link || "/notifications"} className="block px-5 py-4 hover:bg-muted">
+                  <span className="block leading-snug">{u.title}</span>
+                  <span className="mt-1 line-clamp-2 text-sm text-muted-foreground">{u.body}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{formatIstDateTime(u.created_at)}</span>
+                </Link>
+              ))}
+            </List>
+          </Section>
+        )}
       </div>
     </>
-  );
-}
-
-function Block({ title, href, children }: { title: string; href: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <div className="mb-1.5 flex items-center justify-between">
-        <h2 className="text-sm font-bold">{title}</h2>
-        <Link href={href} className="flex h-9 items-center px-1 text-xs font-semibold text-[var(--primary-ink)]">
-          See all
-        </Link>
-      </div>
-      {children}
-    </section>
   );
 }
 
 function Classes({ data, now, today }: { data: TodayData; now: number; today: string }) {
   if (!data.has_courses || !data.has_batch) {
     return (
-      <Card className="border-[var(--primary)]">
-        <Upload className="h-5 w-5 text-[var(--primary)]" />
-        <h2 className="mt-3 text-base font-bold">{data.has_courses ? "Choose your batch" : "Bring in your timetable"}</h2>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
+      <Card className="relative overflow-hidden p-7 sm:p-10">
+        <h2 className="text-2xl sm:text-3xl">{data.has_courses ? "Choose your batch" : "Bring in your timetable"}</h2>
+        <p className="mt-3 max-w-xl leading-relaxed text-muted-foreground">
           {data.has_courses
             ? "Your timetable depends on whether you are in batch 1 or 2."
             : "Copy your Academia page and paste it once. Your classes, attendance and marks then show here."}
         </p>
-        <Link href={data.has_courses ? "/settings" : "/connect"} className="mt-4 inline-block">
-          <Button>{data.has_courses ? "Open settings" : "Import from SRM"}</Button>
-        </Link>
+        <Button size="lg" className="mt-6" asChild>
+          <Link href={data.has_courses ? "/settings" : "/connect"}>{data.has_courses ? "Open settings" : "Import from SRM"}</Link>
+        </Button>
+        <BorderBeam size={120} duration={9} colorFrom="#efe9e2" colorTo="#e9a98a" />
       </Card>
     );
   }
 
   const classes = data.today === today ? (data.classes ?? []) : [];
-  const time = (c: DerivedClassSession) => [Date.parse(c.starts_at), Date.parse(c.ends_at)];
-  const current = classes.find((c) => time(c)[0] <= now && now < time(c)[1]);
-  const upcoming = classes.find((c) => time(c)[0] > now);
-  const main = current ?? upcoming;
+  const starts = (c: DerivedClassSession) => Date.parse(c.starts_at);
+  const ends = (c: DerivedClassSession) => Date.parse(c.ends_at);
+  const current = classes.find((c) => starts(c) <= now && now < ends(c));
+  const upcoming = classes.find((c) => starts(c) > now);
   const later = data.next;
+  const main = current ?? upcoming;
+  const shown = classes.length ? classes : (later?.classes ?? []);
 
+  if (!shown.length) {
+    return (
+      <Card className="p-7 sm:p-10">
+        <h2 className="text-2xl sm:text-3xl">No classes today</h2>
+        <p className="mt-3 text-muted-foreground">Nothing on your timetable in the next two weeks.</p>
+      </Card>
+    );
+  }
+
+  const laterDay = later && (relativeDay(today, later.date) === "tomorrow" ? "tomorrow" : formatDay(later.date, { weekday: "long" }));
   return (
-    <section aria-label="Classes">
-      {main ? (
-        <Card className="border-[var(--primary)] bg-[var(--primary-soft)]">
-          <p className="text-sm font-semibold text-[var(--primary-ink)]">
-            {current ? `Now, ends in ${minutes(time(current)[1] - now)}` : `Next class in ${minutes(time(main)[0] - now)}`}
+    <section aria-label="Classes" className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
+      <DayArc classes={shown} now={now}>
+        <p className="text-sm text-muted-foreground">
+          {current ? `Ends in ${minutes(ends(current) - now)}` : main ? `Starts in ${minutes(starts(main) - now)}` : classes.length ? "Classes are over" : "No classes today"}
+        </p>
+        <h2 className="mt-1 line-clamp-3 text-xl sm:text-2xl">{main?.course_title ?? later?.classes[0].course_title ?? "Rest of the day is free"}</h2>
+        {!main && later && (
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            {laterDay} at {formatIstTime(later.classes[0].starts_at)}
           </p>
-          <h2 className="mt-1 text-xl font-extrabold tracking-tight">{main.course_title}</h2>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span>{formatIstTime(main.starts_at)} to {formatIstTime(main.ends_at)}</span>
-            {main.room && <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" /> {main.room}</span>}
-          </p>
-          {current && upcoming && <p className="mt-3 border-t border-[var(--border)] pt-3 text-sm">Then {upcoming.course_title} at {formatIstTime(upcoming.starts_at)}{upcoming.room ? `, ${upcoming.room}` : ""}</p>}
-        </Card>
-      ) : (
-        <Card>
-          <CalendarDays className="h-5 w-5 text-[var(--primary)]" />
-          <h2 className="mt-3 text-base font-bold">{classes.length ? "Classes are over for today" : "No classes today"}</h2>
-          {later ? (
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Next: {later.classes[0].course_title}, {relativeDay(today, later.date) === "tomorrow" ? "tomorrow" : formatDay(later.date)} at {formatIstTime(later.classes[0].starts_at)}
-              {later.day_order ? `, day order ${later.day_order}` : ""}
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-[var(--text-muted)]">Nothing on your timetable in the next two weeks.</p>
-          )}
-        </Card>
-      )}
-      {classes.length > 0 && <ClassList classes={classes} now={now} />}
-      {classes.length === 0 && later && (
-        <>
-          <h3 className="mb-2 mt-5 text-sm font-bold">{formatDay(later.date, { weekday: "long", day: "numeric", month: "short" })}</h3>
-          <ClassList classes={later.classes} now={now} />
-        </>
-      )}
+        )}
+      </DayArc>
+      <div>
+        {!classes.length && later && (
+          <h3 className="mb-3 text-xl">{formatDay(later.date, { weekday: "long", day: "numeric", month: "short" })}</h3>
+        )}
+        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {shown.map((c) => (
+            <ClassTile key={`${c.starts_at}-${c.course_code}`} item={c} state={c === current ? "now" : ends(c) <= now ? "over" : "ahead"} progress={(now - starts(c)) / (ends(c) - starts(c))} />
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
 
-function ClassList({ classes, now }: { classes: DerivedClassSession[]; now: number }) {
+function ClassTile({ item, state, progress }: { item: DerivedClassSession; state: "now" | "over" | "ahead"; progress: number }) {
   return (
-    <ol className="mt-3 divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-      {classes.map((c) => (
-        <li key={`${c.starts_at}-${c.course_code}`} className={cn("flex gap-4 px-4 py-3", Date.parse(c.ends_at) <= now && "text-[var(--text-muted)]")}>
-          <span className="w-18 shrink-0 font-mono-tabular text-xs leading-5">{formatIstTime(c.starts_at)}</span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold">{c.course_title}</span>
-            <span className="block text-xs text-[var(--text-muted)]">{[c.course_code, c.room].filter(Boolean).join(" · ")}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
+    <li
+      style={hue(item.course_title)}
+      aria-current={state === "now" ? "time" : undefined}
+      className={cn("relative flex min-h-40 flex-col overflow-hidden rounded-2xl border p-4", state === "now" ? "lit" : state === "over" ? "border-border/60 text-muted-foreground" : "tint")}
+    >
+      <span className={cn("num text-xl", state === "ahead" && "text-hue")}>{formatIstTime(item.starts_at).replace(/\s?[ap]m/i, "")}</span>
+      <span className={cn("mt-2 line-clamp-3 text-sm leading-snug", state === "now" && "font-bold")}>{item.course_title}</span>
+      <span className="mt-auto flex items-center gap-1 pt-3 text-xs text-muted-foreground">
+        {item.room ? (
+          <>
+            <MapPin aria-hidden className="size-3.5 shrink-0" /> <span className="truncate">{item.room}</span>
+          </>
+        ) : (
+          `Until ${formatIstTime(item.ends_at)}`
+        )}
+      </span>
+      {state === "now" && (
+        <span aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink/20">
+          <span className="block h-full origin-left rounded-full bg-ink" style={{ transform: `scaleX(${progress})` }} />
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -308,29 +317,29 @@ function Tasks({ tasks, today, save }: { tasks: TaskRow[]; today: string; save: 
   const due = tasks.filter((t) => t.due_at && istDate(t.due_at) <= today);
   const shown = due.length >= 3 ? due : tasks.slice(0, Math.max(3, due.length));
   return (
-    <Block title="Tasks" href="/tasks">
-      <Card className="p-0">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!parsed) return;
-            setText("");
-            void save({ ...newRow(), title: parsed.title.slice(0, 300), course_code: parsed.courseCode, due_at: parsed.dueAt, important: parsed.important, done_at: null });
-          }}
-          className="flex gap-2 p-3"
-        >
-          <Input aria-label="Add a task" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task, like: record friday 10am" />
-          <Button type="submit" variant="secondary" disabled={!parsed}>Add</Button>
-        </form>
-        {parsed?.dueAt && <p className="px-4 pb-3 text-xs text-[var(--text-muted)]">Due {dueLabel(parsed.dueAt, today)}</p>}
-        {shown.length > 0 && (
-          <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
-            {shown.map((t) => (
-              <TaskItem key={t.id} task={t} today={today} onToggle={() => void save({ ...t, done_at: new Date().toISOString() })} />
-            ))}
-          </div>
-        )}
-      </Card>
-    </Block>
+    <Section title="Tasks" href="/tasks">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!parsed) return;
+          setText("");
+          void save({ ...newRow(), title: parsed.title.slice(0, 300), course_code: parsed.courseCode, due_at: parsed.dueAt, important: parsed.important, done_at: null });
+        }}
+        className="flex gap-2"
+      >
+        <Input aria-label="Add a task" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="Lab record friday 10am" />
+        <Button type="submit" className="h-12" disabled={!parsed}>
+          Add
+        </Button>
+      </form>
+      {parsed?.dueAt && <p className="mt-2 px-1 text-sm text-muted-foreground">Due {dueLabel(parsed.dueAt, today)}</p>}
+      {shown.length > 0 && (
+        <List className="mt-3">
+          {shown.map((t) => (
+            <TaskItem key={t.id} task={t} today={today} onToggle={() => void save({ ...t, done_at: new Date().toISOString() })} />
+          ))}
+        </List>
+      )}
+    </Section>
   );
 }

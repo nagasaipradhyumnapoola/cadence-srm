@@ -434,7 +434,7 @@ Rules:
       answer =
         evData.events.length > 0
           ? "Upcoming verified SRM KTR & Chennai events:\n" +
-            evData.events.slice(0, 6).map((e) => `- **${e.title}** (${e.organizer}) — ${e.starts_at?.slice(0, 10) ?? "TBA"} at ${e.venue ?? "TBA"}`).join("\n")
+            evData.events.slice(0, 6).map((e) => `- **${e.title}** (${e.organizer}), ${e.starts_at?.slice(0, 10) ?? "TBA"} at ${e.venue ?? "TBA"}`).join("\n")
           : "No upcoming verified events found in the database right now.";
     } else if (/pyq|paper|note|study|calculus|chemistry|physics|programming|os|dbms|dsa|semester\s*\d/.test(ql)) {
       const found = searchLibrary({ q: libraryQuery(question), limit: 6 });

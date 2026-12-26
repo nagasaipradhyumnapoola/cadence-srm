@@ -6,7 +6,7 @@ import { CheckSquare, Pencil, Trash2 } from "lucide-react";
 import { getTodayIsoIST, parseQuickTask } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { TaskItem, dueLabel } from "@/components/task-item";
-import { Button, Card, EmptyState, Input, Modal, PageHeader, Skeleton } from "@/components/ui";
+import { Button, Checkbox, EmptyState, Section, Input, List, Modal, PageHeader, Skeleton } from "@/components/ui";
 import { newRow, usePersonalRows, type TaskRow } from "@/lib/personal-rows";
 import { daysBetween, istDate } from "@/lib/utils";
 
@@ -60,56 +60,55 @@ function Tasks() {
   return (
     <>
       <PageHeader title="Tasks" />
-      <form onSubmit={add}>
+      <form onSubmit={add} className="max-w-3xl">
         <div className="flex gap-2">
-          <Input ref={inputRef} aria-label="New task" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="DBMS assignment tomorrow 5pm" className="h-12" />
-          <Button type="submit" className="h-12" disabled={!preview}>
+          <Input ref={inputRef} aria-label="New task" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="DBMS assignment tomorrow 5pm" className="h-14 rounded-full px-6" />
+          <Button type="submit" className="h-14 px-6" disabled={!preview}>
             Add
           </Button>
         </div>
-        <p aria-live="polite" className="mt-2 min-h-5 text-xs text-[var(--text-muted)]">
+        <p aria-live="polite" className="mt-3 min-h-10 px-2 text-sm leading-relaxed sm:min-h-6 text-muted-foreground">
           {preview
-            ? [preview.title, preview.dueAt ? dueLabel(preview.dueAt, today) : "no date", preview.courseCode, preview.important ? "important" : null].filter(Boolean).join(" · ")
+            ? [preview.title, preview.dueAt ? dueLabel(preview.dueAt, today) : "no date", preview.courseCode, preview.important ? "important" : null].filter(Boolean).join(", ")
             : "Type a day and time to set when it is due. Add ! if it is important, or #21CSC205P for a course."}
         </p>
       </form>
-      {onDevice && <p className="mt-2 text-xs text-[var(--text-muted)]">Saved on this device for now. It moves to your account when the server is reachable.</p>}
+      {onDevice && <p className="mt-2 text-sm text-muted-foreground">Saved on this device for now. It moves to your account when the server is reachable.</p>}
 
       {loading && <Skeleton className="mt-6 h-40" />}
       {!loading && groups.length === 0 && (
         <div className="mt-6">
-          <EmptyState icon={<CheckSquare className="h-5 w-5" />} title="Nothing to do" description="Add an assignment, a record, or anything you must not forget." />
+          <EmptyState icon={<CheckSquare className="size-5" />} title="Nothing to do" description="Add an assignment, a record, or anything you must not forget." />
         </div>
       )}
       {groups.map((g) => (
-        <section key={g.title} className="mt-6">
-          <h2 className="mb-2.5 text-sm font-bold">{g.title}</h2>
-          <Card className="divide-y divide-[var(--border)] p-0">
+        <Section key={g.title} title={g.title} count={g.items.length} className="mt-8 max-w-3xl">
+          <List>
             {g.items.map((t) => (
               <TaskItem key={t.id} task={t} today={today} onToggle={() => void save({ ...t, done_at: new Date().toISOString() })}>
                 <Button variant="ghost" size="icon" aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}>
-                  <Pencil className="h-4 w-4" />
+                  <Pencil className="size-4" />
                 </Button>
               </TaskItem>
             ))}
-          </Card>
-        </section>
+          </List>
+        </Section>
       ))}
       {done.length > 0 && (
-        <section className="mt-6">
+        <section className="mt-6 max-w-3xl">
           <Button variant="ghost" size="sm" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
             {showDone ? "Hide" : "Show"} {done.length} done
           </Button>
           {showDone && (
-            <Card className="mt-2 divide-y divide-[var(--border)] p-0">
+            <List className="mt-2">
               {done.slice(0, 50).map((t) => (
                 <TaskItem key={t.id} task={t} today={today} onToggle={() => void save({ ...t, done_at: null })}>
                   <Button variant="ghost" size="icon" aria-label={`Delete ${t.title}`} onClick={() => void remove(t.id)}>
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="size-4" />
                   </Button>
                 </TaskItem>
               ))}
-            </Card>
+            </List>
           )}
         </section>
       )}
@@ -152,19 +151,19 @@ function EditTask({ task, onSave, onDelete }: { task: TaskRow; onSave: (t: TaskR
           important,
         });
       }}
-      className="space-y-3"
+      className="flex flex-col gap-3"
     >
-      <label className="block text-xs font-semibold">Task<Input required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1" /></label>
+      <label className="block text-sm text-muted-foreground">Task<Input required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1" /></label>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-xs font-semibold">Due date<Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1" /></label>
-        <label className="text-xs font-semibold">Time<Input type="time" value={time} disabled={!date} onChange={(e) => setTime(e.target.value)} className="mt-1" /></label>
+        <label className="text-sm text-muted-foreground">Due date<Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1" /></label>
+        <label className="text-sm text-muted-foreground">Time<Input type="time" value={time} disabled={!date} onChange={(e) => setTime(e.target.value)} className="mt-1" /></label>
       </div>
-      <label className="block text-xs font-semibold">Course code<Input maxLength={20} value={course} onChange={(e) => setCourse(e.target.value)} className="mt-1" /></label>
+      <label className="block text-sm text-muted-foreground">Course code<Input maxLength={20} value={course} onChange={(e) => setCourse(e.target.value)} className="mt-1" /></label>
       <label className="flex min-h-11 items-center gap-3 text-sm">
-        <input type="checkbox" checked={important} onChange={(e) => setImportant(e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" /> Important
+        <Checkbox checked={important} onCheckedChange={(v) => setImportant(v === true)} /> Important
       </label>
       <div className="flex justify-between gap-2">
-        <Button variant="ghost" onClick={onDelete}><Trash2 className="h-4 w-4" /> Delete</Button>
+        <Button variant="ghost" onClick={onDelete}><Trash2 className="size-4" /> Delete</Button>
         <Button type="submit" disabled={!title.trim()}>Save</Button>
       </div>
     </form>

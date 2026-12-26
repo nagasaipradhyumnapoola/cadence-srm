@@ -3,7 +3,7 @@ import Link from "next/link";
 
 /** Shows the small part of Markdown that answers use. Everything is built as React text, so page content can never add markup. */
 export function Markdown({ text }: { text: string }) {
-  return <div className="space-y-2.5 break-words">{blocks(text)}</div>;
+  return <div className="flex flex-col gap-3.5 break-words">{blocks(text)}</div>;
 }
 
 const BULLET = /^\s*[-*•]\s+/;
@@ -22,13 +22,13 @@ function blocks(text: string): React.ReactNode[] {
       for (i++; i < lines.length && !lines[i].trim().startsWith("```"); i++) code.push(lines[i]);
       i++;
       out.push(
-        <pre key={i} className="overflow-x-auto rounded-xl bg-[var(--surface-muted)] p-3 text-xs">
+        <pre key={i} className="overflow-x-auto rounded-xl bg-muted p-4 text-sm">
           <code>{code.join("\n")}</code>
         </pre>
       );
     } else if (/^#{1,6}\s/.test(line)) {
       out.push(
-        <p key={i} className="font-bold">
+        <p key={i} className="mt-2 font-display text-xl leading-tight font-bold">
           {inline(line.replace(/^#+\s*/, ""))}
         </p>
       );
@@ -40,10 +40,10 @@ function blocks(text: string): React.ReactNode[] {
       }
       out.push(
         <div key={`t${i}`} className="overflow-x-auto">
-          <table className="text-left text-xs">
+          <table className="text-left text-sm">
             <tbody>
               {rows.map((r, n) => (
-                <tr key={n} className="border-b border-[var(--border)]">
+                <tr key={n} className="border-b border-border">
                   {r.map((c, m) => (n === 0 ? <th key={m} className="py-1.5 pr-4 font-bold">{inline(c)}</th> : <td key={m} className="py-1.5 pr-4">{inline(c)}</td>))}
                 </tr>
               ))}
@@ -57,7 +57,7 @@ function blocks(text: string): React.ReactNode[] {
       for (; i < lines.length && marker.test(lines[i]); i++) items.push(lines[i].replace(marker, ""));
       const List = marker === BULLET ? "ul" : "ol";
       out.push(
-        <List key={`l${i}`} className={`space-y-1 pl-5 ${marker === BULLET ? "list-disc" : "list-decimal"}`}>
+        <List key={`l${i}`} className={`flex flex-col gap-1.5 pl-6 ${marker === BULLET ? "list-disc" : "list-decimal"}`}>
           {items.map((item, n) => (
             <li key={n}>{inline(item)}</li>
           ))}
@@ -77,7 +77,7 @@ const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s)<>\
 function inline(text: string): React.ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (part.startsWith("**") && part.length > 4) return <strong key={i}>{inline(part.slice(2, -2))}</strong>;
-    if (part.startsWith("`") && part.length > 2) return <code key={i} className="rounded bg-[var(--surface-muted)] px-1 py-0.5 text-[0.9em]">{part.slice(1, -1)}</code>;
+    if (part.startsWith("`") && part.length > 2) return <code key={i} className="rounded bg-muted px-1 py-0.5 text-[0.9em]">{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
     if (link) return <SafeLink key={i} href={link[2]}>{link[1]}</SafeLink>;
     if (/^https?:\/\//.test(part)) {
@@ -95,7 +95,7 @@ function inline(text: string): React.ReactNode[] {
 }
 
 function SafeLink({ href, children }: { href: string; children: React.ReactNode }) {
-  const style = "font-semibold text-[var(--primary-ink)] underline underline-offset-2";
+  const style = "text-foreground underline underline-offset-2";
   if (/^\/(?![/\\])/.test(href)) return <Link href={href} className={style}>{children}</Link>;
   if (/^https?:\/\//.test(href)) return <a href={href} target="_blank" rel="noopener noreferrer" className={style}>{children}</a>;
   return <>{children}</>;

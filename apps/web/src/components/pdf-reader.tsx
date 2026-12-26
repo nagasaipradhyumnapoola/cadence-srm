@@ -61,7 +61,7 @@ export function PdfReader({ url, title, onFail }: { url: string; title: string; 
 
   const width = Math.max(200, Math.min(boxWidth - 16, 900)) * zoom;
   const step = width * ratio + 12;
-  const button = "flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:cursor-default disabled:opacity-40";
+  const button = "flex size-11 cursor-pointer items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-40";
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -70,23 +70,23 @@ export function PdfReader({ url, title, onFail }: { url: string; title: string; 
         tabIndex={0}
         aria-label={title}
         onScroll={(e) => setPage(Math.min(doc?.numPages ?? 1, Math.floor((e.currentTarget.scrollTop + e.currentTarget.clientHeight / 2) / step) + 1))}
-        className="min-h-0 flex-1 overflow-auto bg-[var(--surface-muted)] p-2"
+        className="min-h-0 flex-1 overflow-auto bg-muted p-2"
       >
-        {!doc && <p className="py-16 text-center text-sm text-[var(--text-muted)]">Opening file…</p>}
+        {!doc && <p className="py-16 text-center text-sm text-muted-foreground">Opening file</p>}
         {doc &&
           boxWidth > 0 &&
           Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} doc={doc} number={i + 1} width={width} ratio={ratio} root={boxRef} />)}
       </div>
       {doc && (
-        <div className="flex items-center justify-center gap-1 border-t border-[var(--border)] text-sm text-[var(--text)]">
+        <div className="flex items-center justify-center gap-1 border-t border-border text-sm text-foreground">
           <button type="button" aria-label="Zoom out" className={button} disabled={zoom <= 0.6} onClick={() => setZoom((z) => Math.max(0.6, z / 1.25))}>
-            <Minus className="h-4 w-4" />
+            <Minus className="size-4" />
           </button>
-          <span className="min-w-28 text-center font-mono-tabular text-xs">
+          <span className="min-w-28 text-center tabular-nums text-xs">
             Page {page} of {doc.numPages}
           </span>
           <button type="button" aria-label="Zoom in" className={button} disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z * 1.25))}>
-            <Plus className="h-4 w-4" />
+            <Plus className="size-4" />
           </button>
         </div>
       )}

@@ -3,10 +3,11 @@
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, MapPin, Download, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import { getTodayIsoIST } from "@cadence/shared";
-import { Button, Card, Badge, Input, Textarea } from "@/components/ui";
-import { formatIstDateTime } from "@/lib/utils";
+import { BookingShell } from "@/components/booking-shell";
+import { Button, Card, Chips, Input, Skeleton, Textarea } from "@/components/ui";
+import { formatClock, formatIstDateTime } from "@/lib/utils";
 import { generateIcsEvent } from "@/lib/ics";
 
 interface SlotItem {
@@ -18,6 +19,9 @@ interface SlotItem {
   reasons: string[];
 }
 
+/** "Mon 4 Jan" for a YYYY-MM-DD date. */
+const dayLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
+
 export default function BookEventTypePage({
   params,
 }: {
@@ -28,6 +32,8 @@ export default function BookEventTypePage({
   const token = searchParams.get("token") || "";
 
   const [dateIso, setDateIso] = useState(() => getTodayIsoIST(new Date(Date.now() + 86400000)));
+  const today = getTodayIsoIST();
+  const days = Array.from({ length: 10 }, (_, i) => getTodayIsoIST(new Date(Date.now() + i * 86400000)));
   const [data, setData] = useState<{
     profile: { full_name: string; handle: string };
     selected_event_type: {
@@ -97,7 +103,7 @@ export default function BookEventTypePage({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Could not book slot");
+        setError(json.error?.replace(" — ", ". ") || "That time could not be booked. Pick another.");
         return;
       }
       setConfirmed(json);
@@ -124,180 +130,133 @@ export default function BookEventTypePage({
 
   if (confirmed) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] p-4">
-        <Card className="w-full max-w-md p-8 text-center">
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="h-4 w-4" /> Confirmed
-          </div>
-          <h1 className="mt-3 text-2xl font-extrabold">{confirmed.title}</h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">with {confirmed.host_name}</p>
-          <div className="mt-5 space-y-2 rounded-2xl bg-[var(--bg)] p-4 text-left text-xs">
-            <p className="flex items-center gap-2 font-semibold">
-              <Calendar className="h-4 w-4 text-[var(--primary)]" /> {formatIstDateTime(confirmed.starts_at)}
-            </p>
-            <p className="flex items-center gap-2 text-[var(--text-muted)]">
-              <MapPin className="h-4 w-4" /> {confirmed.location}
-            </p>
-          </div>
-          <div className="mt-6 flex flex-col gap-2">
+      <BookingShell>
+        <h1 className="text-4xl sm:text-6xl">You are booked</h1>
+        <Card className="mt-10 flex max-w-xl flex-col gap-3 sm:p-7">
+          <h2 className="text-2xl break-words">{confirmed.title}</h2>
+          <p className="text-lg">{formatIstDateTime(confirmed.starts_at)}</p>
+          <p className="text-muted-foreground">
+            With {confirmed.host_name}, {confirmed.location}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button onClick={downloadIcs}>
-              <Download className="h-4 w-4" /> Download .ics Calendar Invite
+              <Download /> Save to my calendar
             </Button>
-            <Link href={`/u/${handle}`}>
-              <Button variant="outline" className="w-full">Book another time</Button>
-            </Link>
+            <Button variant="outline" asChild>
+              <Link href={`/u/${handle}`}>Book another time</Link>
+            </Button>
           </div>
         </Card>
-      </div>
+      </BookingShell>
     );
   }
 
+  const type = data?.selected_event_type;
+  if (!data && error)
+    return (
+      <BookingShell>
+        <h1 className="text-4xl">This link does not work</h1>
+        <p className="mt-4 max-w-md text-lg leading-relaxed text-muted-foreground">It may have been used already, or switched off. Ask for a new one.</p>
+        <Button className="mt-8" asChild>
+          <Link href={`/u/${handle}`}>See other times</Link>
+        </Button>
+      </BookingShell>
+    );
+
   const slots = data?.availability?.slots ?? [];
   const freeSlots = slots.filter((s) => s.status === "free");
-  const unknownSlots = slots.filter((s) => s.status === "unknown");
+  const unknown = slots.some((s) => s.status === "unknown");
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)] px-4 py-10">
-      <div className="mx-auto max-w-4xl">
-        <Link href={`/u/${handle}`} className="mb-3 -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to @{handle}
-        </Link>
+    <BookingShell>
+      <Link href={`/u/${handle}`} className="-ml-1 inline-flex h-11 items-center gap-2 px-1 text-muted-foreground hover:text-foreground">
+        <ArrowLeft aria-hidden className="size-4" /> {data?.profile?.full_name || handle}
+      </Link>
+      <h1 className="mt-2 text-3xl break-words sm:text-5xl">{type?.title ?? "Pick a time"}</h1>
+      {type?.description && <p className="mt-4 max-w-xl text-lg leading-relaxed">{type.description}</p>}
+      {type && (
+        <p className="mt-3 text-muted-foreground">
+          {type.duration_minutes} minutes, {type.location_value}
+        </p>
+      )}
 
-        <div className="grid gap-6 md:grid-cols-12">
-          <Card className="p-6 md:col-span-5">
-            <p className="mt-3 font-mono-tabular text-xs font-semibold text-[var(--primary)]">
-              {data?.profile?.full_name || `@${handle}`}
+      {!selectedSlot ? (
+        <>
+          <h2 className="mt-12 text-2xl">Pick a day</h2>
+          <Chips
+            label="Day"
+            className="mt-3"
+            value={dateIso}
+            onChange={setDateIso}
+            options={days.map((d) => ({ value: d, label: dayLabel(d) }))}
+          />
+          <label className="mt-3 flex w-fit items-center gap-3 text-sm text-muted-foreground">
+            Another day
+            <Input type="date" min={today} value={dateIso} onChange={(e) => e.target.value && setDateIso(e.target.value)} className="w-auto" />
+          </label>
+
+          <h2 className="mt-10 text-2xl">Pick a time</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {dayLabel(dateIso)}
+            {data?.availability?.dayOrder ? `, day order ${data.availability.dayOrder}` : ""}. Times are in India.
+          </p>
+          {loading ? (
+            <Skeleton className="mt-4 h-40" />
+          ) : (
+            <>
+              {freeSlots.length > 0 ? (
+                <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {freeSlots.map((slot) => (
+                    <Button key={slot.starts_at} variant="outline" size="lg" className="px-2" onClick={() => setSelectedSlot(slot)}>
+                      {formatClock(slot.local_start)}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-4 rounded-2xl bg-card/60 p-6 text-muted-foreground">No free times on this day. Try the next one.</p>
+              )}
+              {unknown && <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Class hours are left out, because their timetable is not in Cadence yet.</p>}
+            </>
+          )}
+        </>
+      ) : (
+        <form onSubmit={confirmBooking} className="mt-10 flex max-w-xl flex-col gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl sunlit py-4 pr-4 pl-6 text-primary-foreground">
+            <p className="text-lg">
+              {dayLabel(dateIso)}, {formatClock(selectedSlot.local_start)} to {formatClock(selectedSlot.local_end)}
             </p>
-            <h1 className="mt-1 text-xl font-extrabold">{data?.selected_event_type?.title || slug}</h1>
-            <p className="mt-2 text-sm text-[var(--text-muted)]">{data?.selected_event_type?.description}</p>
-            <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)]">
-              <p className="flex items-center gap-2 font-mono-tabular">
-                <Clock className="h-4 w-4 text-[var(--primary)]" /> {data?.selected_event_type?.duration_minutes ?? "—"} min
-              </p>
-              <p className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[var(--primary)]" /> {data?.selected_event_type?.location_value ?? "SRM KTR"}
-              </p>
-              {data?.availability?.dayOrder && (
-                <Badge tone="amber">SRM Day Order {data.availability.dayOrder}</Badge>
-              )}
-              {data && !data.academic_timetable_connected && (
-                <div className="mt-2 flex items-start gap-2 rounded-xl border border-dashed border-[var(--unknown)]/50 p-2.5 text-[11px]">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
-                  <span>Host academic timetable isn&apos;t connected yet — teaching hours (08:00–18:10) are marked Unknown rather than assumed free.</span>
-                </div>
-              )}
-            </div>
-          </Card>
-
-          <Card className="p-6 md:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold">Select a date & time (IST)</h2>
-              <Input
-                type="date"
-                aria-label="Date"
-                value={dateIso}
-                onChange={(e) => setDateIso(e.target.value)}
-                className="w-44"
-              />
-            </div>
-
-            {error && (
-              <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300">
-                {error}
-              </div>
-            )}
-
-            {loading ? (
-              <p className="py-10 text-center text-sm text-[var(--text-muted)]">Checking live availability...</p>
-            ) : !selectedSlot ? (
-              <div className="mt-4 space-y-4">
-                <div>
-                  <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
-                    Free times
-                  </p>
-                  {freeSlots.length === 0 ? (
-                    <p className="rounded-xl bg-[var(--surface-muted)] p-4 text-xs text-[var(--text-muted)]">
-                      No confirmed free slots on this date. Try another day!
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {freeSlots.map((slot) => (
-                        <button
-                          key={slot.starts_at}
-                          type="button"
-                          onClick={() => setSelectedSlot(slot)}
-                          className="cursor-pointer rounded-xl border border-[var(--primary)]/40 bg-[var(--surface)] py-2.5 font-mono-tabular text-xs font-bold text-[var(--primary)] transition-all hover:bg-[var(--primary)] hover:text-white dark:hover:text-[#042f2e]"
-                        >
-                          {slot.local_start}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {unknownSlots.length > 0 && (
-                  <div>
-                    <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
-                      Unknown (unverified academic hours — {unknownSlots.length})
-                    </p>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {unknownSlots.slice(0, 8).map((slot) => (
-                        <div
-                          key={slot.starts_at}
-                          className="unknown-hatch rounded-xl border border-dashed border-[var(--unknown)]/50 py-2 text-center font-mono-tabular text-[11px] text-[var(--text-muted)]"
-                          title="Host timetable missing — cannot confirm availability"
-                        >
-                          {slot.local_start}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <form onSubmit={confirmBooking} className="mt-4 space-y-4">
-                <div className="flex items-center justify-between rounded-xl bg-[var(--primary-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--primary-ink)]">
-                  <span>Selected: {dateIso} · {selectedSlot.local_start}–{selectedSlot.local_end} IST</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSlot(null)}
-                    className="cursor-pointer underline"
-                  >
-                    Change
-                  </button>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold">Your name *</label>
-                  <Input required value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Your full name" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold">Your email (optional)</label>
-                  <Input type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="name@srmist.edu.in" />
-                </div>
-                {(data?.selected_event_type?.invitee_questions ?? []).map((q) => (
-                  <div key={q.id}>
-                    <label className="mb-1 block text-xs font-semibold">
-                      {q.label} {q.required ? "*" : ""}
-                    </label>
-                    <Input
-                      required={q.required}
-                      value={answers[q.id] ?? ""}
-                      onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label className="mb-1 block text-xs font-semibold">Agenda / Notes</label>
-                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What should we cover?" />
-                </div>
-                <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-                  {submitting ? "Confirming..." : "Confirm Booking"}
-                </Button>
-              </form>
-            )}
-          </Card>
-        </div>
-      </div>
-    </div>
+            <Button type="button" variant="ghost" className="hover:bg-black/10 hover:text-primary-foreground" onClick={() => setSelectedSlot(null)}>
+              Change
+            </Button>
+          </div>
+          {error && (
+            <p role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-destructive">
+              {error}
+            </p>
+          )}
+          <label className="flex flex-col gap-2 text-sm text-muted-foreground">
+            Your name
+            <Input required autoComplete="name" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-2 text-sm text-muted-foreground">
+            Your email, if you want it on the meeting
+            <Input type="email" autoComplete="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} />
+          </label>
+          {(type?.invitee_questions ?? []).map((q) => (
+            <label key={q.id} className="flex flex-col gap-2 text-sm text-muted-foreground">
+              {q.label}
+              <Input required={q.required} value={answers[q.id] ?? ""} onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))} />
+            </label>
+          ))}
+          <label className="flex flex-col gap-2 text-sm text-muted-foreground">
+            What is it about?
+            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </label>
+          <Button type="submit" size="lg" disabled={submitting}>
+            {submitting ? "Booking" : "Book this time"}
+          </Button>
+        </form>
+      )}
+    </BookingShell>
   );
 }

@@ -167,49 +167,42 @@ export default function ConnectPage() {
     <AppShell>
       <PageHeader title="Connect SRM" subtitle="Sign in on SRM's site, copy a page, paste it here. Do as many pages as you like." />
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+        <div className="flex flex-col gap-4">
           {PORTALS.map((portal) => (
-            <Card key={portal.name} className="p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-base font-bold">{portal.name}</h2>
-                <a
-                  href={portal.signIn}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] px-4 text-sm font-semibold hover:bg-[var(--surface-muted)]"
-                >
-                  Sign in <ExternalLink className="h-4 w-4" aria-hidden />
-                </a>
+            <Card key={portal.name}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-2xl">{portal.name}</h2>
+                <Button variant="outline" asChild>
+                  <a href={portal.signIn} target="_blank" rel="noreferrer" aria-label={`Sign in to ${portal.name}`}>
+                    Sign in <ExternalLink />
+                  </a>
+                </Button>
               </div>
-              <ul className="mt-2 divide-y divide-[var(--border)]">
+              <ul className="mt-2 divide-y divide-border">
                 {portal.pages.map((page) => {
                   const done = pageDone(page);
                   return (
                     <li key={page.label} className="flex min-h-14 items-center gap-3 py-2">
                       <span
                         className={cn(
-                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border",
-                          done ? "border-transparent bg-[var(--success)] text-white dark:text-[#042f2e]" : "border-[var(--border)]"
+                          "flex size-6 shrink-0 items-center justify-center rounded-full border",
+                          done ? "border-transparent bg-(--success) text-primary-foreground" : "border-border"
                         )}
                       >
-                        {done && <Check className="h-4 w-4" aria-hidden />}
+                        {done && <Check className="size-4" aria-hidden />}
                         <span className="sr-only">{done ? "Added" : "Not added yet"}</span>
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold">{page.label}</p>
-                        <p className="text-xs text-[var(--text-muted)]">Page: {page.where}</p>
+                        <p className="leading-snug">{page.label}</p>
+                        <p className="text-sm text-muted-foreground">Page: {page.where}</p>
                       </div>
                       {page.href && (
-                        <a
-                          href={page.href}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={`Open ${page.where} on ${portal.name}`}
-                          className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[var(--primary)] hover:underline"
-                        >
-                          Open
-                        </a>
+                        <Button variant="ghost" asChild>
+                          <a href={page.href} target="_blank" rel="noreferrer" aria-label={`Open ${page.where} on ${portal.name}`}>
+                            Open
+                          </a>
+                        </Button>
                       )}
                     </li>
                   );
@@ -219,12 +212,12 @@ export default function ConnectPage() {
           ))}
         </div>
 
-        <div className="space-y-4 lg:sticky lg:top-24">
-          <Card className="p-4 sm:p-5">
-            <label htmlFor="portal-paste" className="text-base font-bold">
-              Paste here
-            </label>
-            <p id="portal-paste-help" className="mt-1 text-sm text-[var(--text-muted)]">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-24">
+          <Card>
+            <h2 className="text-2xl">
+              <label htmlFor="portal-paste">Paste here</label>
+            </h2>
+            <p id="portal-paste-help" className="mt-1 text-sm text-muted-foreground">
               <span className="hidden pointer-fine:inline">On the SRM page press Ctrl+A, then Ctrl+C. Come back and press Ctrl+V.</span>
               <span className="pointer-fine:hidden">On the SRM page, press and hold, tap Select all, then Copy.</span>
             </p>
@@ -238,14 +231,14 @@ export default function ConnectPage() {
                 receive({ html: e.clipboardData.getData("text/html"), text: e.clipboardData.getData("text/plain") });
               }}
               placeholder="Tap here and paste"
-              className="mt-3 h-28 w-full resize-none rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--bg)] p-4 text-base placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
+              className="mt-4 h-40 w-full resize-none rounded-2xl border-2 border-dashed border-foreground/15 bg-background p-5 text-lg placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" className="min-h-11" onClick={() => void pasteFromClipboard()}>
-                <ClipboardPaste className="h-4 w-4" aria-hidden /> Paste
+              <Button variant="outline" onClick={() => void pasteFromClipboard()}>
+                <ClipboardPaste className="size-4" aria-hidden /> Paste
               </Button>
-              <Button variant="ghost" className="min-h-11" onClick={() => fileRef.current?.click()}>
-                <FileUp className="h-4 w-4" aria-hidden /> Use a saved page
+              <Button variant="ghost" onClick={() => fileRef.current?.click()}>
+                <FileUp className="size-4" aria-hidden /> Use a saved page
               </Button>
               <input
                 ref={fileRef}
@@ -264,7 +257,7 @@ export default function ConnectPage() {
               role="status"
               className={cn(
                 "mt-3 text-sm font-medium empty:hidden",
-                message?.tone === "error" ? "text-[var(--danger)]" : "text-[var(--success)]"
+                message?.tone === "error" ? "text-destructive" : "text-(--success)"
               )}
             >
               {message?.text}
@@ -272,31 +265,31 @@ export default function ConnectPage() {
           </Card>
 
           {ready && (
-            <Card className="p-4 sm:p-5">
-              <h2 className="text-base font-bold">Ready to save</h2>
+            <Card>
+              <h2 className="text-2xl">Ready to save</h2>
               <div className="mt-3 flex flex-wrap gap-2">
                 {result.sections.map((s) => (
-                  <Badge key={s} tone="teal" className="text-xs">
+                  <Badge key={s} variant="secondary" className="text-xs">
                     {counts[s]} {SECTION_LABEL[s][counts[s] === 1 ? 0 : 1]}
                   </Badge>
                 ))}
                 {result.profile.batch && <Badge className="text-xs">Batch {result.profile.batch}</Badge>}
                 {result.profile.semester && <Badge className="text-xs">Semester {result.profile.semester}</Badge>}
               </div>
-              <ul className="mt-3 max-h-52 space-y-1 overflow-y-auto text-sm">
+              <ul className="mt-3 max-h-52 flex flex-col gap-1 overflow-y-auto text-sm">
                 {result.enrollments.map((e) => (
                   <li key={`${e.term}${e.course_code}${e.slot_label}`} className="flex justify-between gap-3">
                     <span className="truncate">{e.course_title}</span>
-                    <span className="shrink-0 text-[var(--text-muted)]">Slot {e.slot_label}</span>
+                    <span className="shrink-0 text-muted-foreground">Slot {e.slot_label}</span>
                   </li>
                 ))}
                 {result.records.map((r, i) => (
                   <li key={i} className="flex justify-between gap-3">
                     <span className="truncate">
                       {r.title}
-                      {r.metadata.assessment ? ` · ${r.metadata.assessment}` : ""}
+                      {r.metadata.assessment ? `, ${r.metadata.assessment}` : ""}
                     </span>
-                    <span className="shrink-0 text-[var(--text-muted)]">
+                    <span className="shrink-0 text-muted-foreground">
                       {r.record_type === "exam"
                         ? (r.exam_date ?? "No date yet")
                         : r.record_type === "course_status"
@@ -309,13 +302,13 @@ export default function ConnectPage() {
                 ))}
               </ul>
               {result.skipped > 0 && (
-                <p className="mt-3 text-sm text-[var(--accent)]">
+                <p className="mt-3 text-sm text-(--accent)">
                   {result.skipped === 1 ? "1 row was" : `${result.skipped} rows were`} unclear and will not be saved.
                 </p>
               )}
               <div className="mt-4 flex gap-2">
                 <Button size="lg" className="flex-1" onClick={() => void save()} disabled={saving}>
-                  {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                  {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
                   {saving ? "Saving" : "Save to Cadence"}
                 </Button>
                 <Button
@@ -328,34 +321,34 @@ export default function ConnectPage() {
                   }}
                   disabled={saving}
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden />
+                  <RotateCcw className="size-4" aria-hidden />
                 </Button>
               </div>
             </Card>
           )}
 
           {saved && (
-            <Card className="border-[var(--success)] p-4 sm:p-5">
-              <h2 className="text-base font-bold">Saved</h2>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
+            <Card className="border-(--success)">
+              <h2 className="text-2xl">Saved</h2>
+              <p className="mt-2 leading-relaxed text-muted-foreground">
                 {saved.imported_enrollments} classes, {saved.new_records} new and {saved.updated_records} changed records
                 {saved.dropped_enrollments > 0 ? `, ${saved.dropped_enrollments} dropped classes removed` : ""}.
               </p>
               {saved.changes.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm">
+                <ul className="mt-2 flex flex-col gap-1 text-sm">
                   {saved.changes.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
               )}
-              <Link href="/today" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline">
-                See your day
-              </Link>
+              <Button className="mt-4" asChild>
+                <Link href="/today">See your day</Link>
+              </Button>
             </Card>
           )}
 
-          <p className="flex items-start gap-2 px-1 text-sm text-[var(--text-muted)]">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" aria-hidden />
+          <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-(--success)" aria-hidden />
             Your SRM password stays on SRM&apos;s site. Cadence never reads your register number or phone number.
           </p>
         </div>

@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import { getTodayIsoIST } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Badge, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, Input, List, PageHeader, Section, Select } from "@/components/ui";
+import { formatClock } from "@/lib/utils";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -19,6 +20,8 @@ interface RuleRow {
   rule_kind: "preferred" | "unavailable" | "protected_study" | "club";
   label: string | null;
 }
+
+const KIND: Record<RuleRow["rule_kind"], string> = { preferred: "Good for meetings", protected_study: "Study time", unavailable: "Unavailable", club: "Club" };
 
 export default function AvailabilityPage() {
   const { user, toast } = useApp();
@@ -36,7 +39,7 @@ export default function AvailabilityPage() {
     start_time: "18:00",
     end_time: "20:00",
     rule_kind: "protected_study" as RuleRow["rule_kind"],
-    label: "Deep Study Block",
+    label: "Study",
   });
 
   const load = useCallback(async () => {
@@ -85,94 +88,90 @@ export default function AvailabilityPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Availability"
+        title="Free hours"
         subtitle="Set hours you want to keep, and see when you are free."
       />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-5">
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
+        <div className="flex flex-col gap-10 lg:col-span-5">
           <Card>
-            <h2 className="text-base font-bold">Add hours</h2>
-            <form onSubmit={addRule} className="mt-4 space-y-3">
+            <h2 className="text-2xl">Add hours</h2>
+            <form onSubmit={addRule} className="mt-4 flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-2.5">
-                <select
+                <Select
                   aria-label="Day"
                   value={newRule.day_of_week}
                   onChange={(e) => setNewRule({ ...newRule, day_of_week: Number(e.target.value) })}
-                  className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
                 >
                   {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label="Kind"
                   value={newRule.rule_kind}
                   onChange={(e) => setNewRule({ ...newRule, rule_kind: e.target.value as RuleRow["rule_kind"] })}
-                  className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
                 >
-                  <option value="preferred">Good for meetings</option>
-                  <option value="protected_study">Study time</option>
-                  <option value="unavailable">Unavailable</option>
-                  <option value="club">Club</option>
-                </select>
+                  {Object.entries(KIND).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </Select>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <Input type="time" aria-label="From" value={newRule.start_time} onChange={(e) => setNewRule({ ...newRule, start_time: e.target.value })} />
                 <Input type="time" aria-label="To" value={newRule.end_time} onChange={(e) => setNewRule({ ...newRule, end_time: e.target.value })} />
               </div>
               <Input aria-label="Name" placeholder="Name, like DSA practice" maxLength={120} value={newRule.label} onChange={(e) => setNewRule({ ...newRule, label: e.target.value })} />
-              <Button type="submit" className="w-full"><Plus className="h-4 w-4" /> Add</Button>
+              <Button type="submit" className="w-full">Add hours</Button>
             </form>
           </Card>
 
-          <Card>
-            <h2 className="mb-3 text-base font-bold">Your hours</h2>
-            <div className="space-y-2">
-              {rules.map((r) => (
-                <div key={r.id} className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-2 text-xs">
-                  <div>
-                    <span className="font-bold">{DAYS[r.day_of_week]}</span>{" "}
-                    <span className="font-mono-tabular text-[var(--text-muted)]">
-                      {String(r.start_time).slice(0, 5)}–{String(r.end_time).slice(0, 5)}
-                    </span>
-                    <Badge tone={r.rule_kind === "preferred" ? "green" : r.rule_kind === "protected_study" ? "amber" : "neutral"} className="ml-2">
-                      {r.rule_kind.replaceAll("_", " ")}
-                    </Badge>
+          {rules.length > 0 && (
+            <Section title="Your hours">
+              <List>
+                {rules.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between gap-3 py-2 pr-2 pl-5">
+                    <div className="min-w-0">
+                      <p>{r.label || KIND[r.rule_kind]}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {DAYS[r.day_of_week]}, {formatClock(String(r.start_time))} to {formatClock(String(r.end_time))}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center">
+                      <Badge variant={r.rule_kind === "preferred" ? "success" : r.rule_kind === "protected_study" ? "warning" : "outline"}>{KIND[r.rule_kind]}</Badge>
+                      <Button variant="ghost" size="icon" onClick={() => void removeRule(r.id)} aria-label={`Remove ${r.label || DAYS[r.day_of_week]}`}>
+                        <Trash2 />
+                      </Button>
+                    </div>
                   </div>
-                  <button type="button" onClick={() => void removeRule(r.id)} className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)]" aria-label={`Remove ${r.label || DAYS[r.day_of_week]}`}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Card>
+                ))}
+              </List>
+            </Section>
+          )}
         </div>
 
         <Card className="lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-base font-bold">
-                <Clock className="h-4 w-4 text-[var(--primary)]" /> Free time on a day
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <h2 className="text-2xl">Free time on a day</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
                 {!preview ? "Loading" : preview.dayOrder ? `Day order ${preview.dayOrder}` : "No classes this day"}
               </p>
             </div>
-            <Input type="date" aria-label="Date" className="w-44" value={previewDate} onChange={(e) => setPreviewDate(e.target.value)} />
+            <Input type="date" aria-label="Date" className="w-auto" value={previewDate} onChange={(e) => setPreviewDate(e.target.value)} />
           </div>
 
           {preview?.academicState === "unknown" && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-dashed border-[var(--unknown)]/50 bg-[var(--surface-muted)]/60 p-3 text-xs">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-dashed border-(--unknown)/50 bg-muted/60 p-4 text-sm leading-relaxed">
+              <AlertTriangle aria-hidden className="mt-1 size-4 shrink-0 text-(--warning)" />
               <span>
                 Your timetable is not here yet, so class hours show as not known. <Link href="/connect" className="font-semibold underline">Import it from SRM</Link>
               </span>
             </div>
           )}
 
-          <div className="mt-4 flex flex-wrap gap-3 text-[11px] font-semibold">
-            <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> Free</span>
-            <span className="flex items-center gap-1 text-[var(--accent)]">■ Busy</span>
-            <Badge tone="unknown">Not known</Badge>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Badge variant="success">Free</Badge>
+            <Badge variant="outline">Busy</Badge>
+            <Badge variant="unknown">Not known</Badge>
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -181,15 +180,15 @@ export default function AvailabilityPage() {
                 key={slot.starts_at}
                 className={
                   slot.status === "free"
-                    ? "rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-center font-mono-tabular text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                    ? "rounded-xl border border-(--success)/30 bg-(--success)/12 px-2.5 py-2 text-center tabular-nums text-sm text-(--success)"
                     : slot.status === "busy"
-                      ? "rounded-xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-2.5 py-2 text-center font-mono-tabular text-xs font-semibold text-[var(--accent)]"
-                      : "unknown-hatch rounded-xl border border-dashed border-[var(--unknown)]/50 px-2.5 py-2 text-center font-mono-tabular text-xs text-[var(--text-muted)]"
+                      ? "rounded-xl border border-border px-2.5 py-2 text-center tabular-nums text-sm text-muted-foreground"
+                      : "unknown-hatch rounded-xl border border-dashed border-(--unknown)/50 px-2.5 py-2 text-center tabular-nums text-sm text-muted-foreground"
                 }
               >
-                {slot.local_start}
+                {formatClock(slot.local_start)}
                 {slot.reasons.length > 0 && (
-                  <p className="mt-0.5 truncate text-[11px] font-normal">{slot.reasons[0].replaceAll("_", " ")}</p>
+                  <p className="mt-0.5 truncate text-xs font-normal">{slot.reasons[0].replaceAll("_", " ")}</p>
                 )}
               </div>
             ))}

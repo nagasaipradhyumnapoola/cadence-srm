@@ -13,7 +13,7 @@ export function InBrowser({ children }: { children: React.ReactNode }) {
   const ready = useSyncExternalStore(never, () => true, () => false);
   if (ready) return <>{children}</>;
   return (
-    <div className="space-y-5" aria-busy="true">
+    <div className="flex flex-col gap-5" aria-busy="true">
       <Skeleton className="h-9 w-56" />
       <Skeleton className="h-40" />
     </div>

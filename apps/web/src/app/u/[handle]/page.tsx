@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { Clock, MapPin, Users, ArrowRight, Sparkles } from "lucide-react";
-import { Card, Badge, Logo, Skeleton } from "@/components/ui";
+import { ArrowRight } from "lucide-react";
+import { BookingShell } from "@/components/booking-shell";
+import { Button, Card, Skeleton } from "@/components/ui";
 
 interface PublicEventType {
   id: string;
@@ -53,83 +54,50 @@ export default function PublicProfileBookingPage({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4 px-4 py-16">
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+      <BookingShell>
+        <Skeleton className="h-20 w-2/3" />
+        <Skeleton className="mt-10 h-40 w-full" />
+        <Skeleton className="mt-4 h-40 w-full" />
+      </BookingShell>
     );
   }
 
   if (notFound || !profile) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] p-6 text-center">
-        <Logo />
-        <h1 className="mt-4 text-2xl font-extrabold">Booking page not found</h1>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">No Cadence student found for @{handle}.</p>
-        <Link href="/" className="mt-5 text-sm font-semibold text-[var(--primary)] hover:underline">
-          Go to Cadence
-        </Link>
-      </div>
+      <BookingShell>
+        <h1 className="text-4xl">No one here</h1>
+        <p className="mt-4 max-w-md text-lg leading-relaxed text-muted-foreground">There is no booking page called {handle}. Check the link with the person who sent it.</p>
+        <Button className="mt-8" asChild>
+          <Link href="/">Go to Cadence</Link>
+        </Button>
+      </BookingShell>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)] px-4 py-12">
-      <div className="mx-auto max-w-3xl">
-        <Card className="p-7 text-center">
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight">{profile.full_name || profile.handle}</h1>
-          <p className="mt-1 font-mono-tabular text-xs text-[var(--primary)]">
-            @{profile.handle} · {profile.campus} {profile.program}
-            {profile.department ? ` · ${profile.department}` : ""}
-          </p>
-          {profile.bio && <p className="mx-auto mt-3 max-w-md text-sm text-[var(--text-muted)]">{profile.bio}</p>}
-          <div className="mt-4 flex justify-center gap-2">
-            <Badge tone="teal"><Sparkles className="h-3 w-3" /> SRM Day-Order Aware</Badge>
-          </div>
-        </Card>
+    <BookingShell>
+      <h1 className="text-4xl break-words sm:text-6xl">{profile.full_name || profile.handle}</h1>
+      <p className="mt-4 text-lg text-muted-foreground">{[profile.program, profile.department, profile.campus].filter(Boolean).join(", ")}</p>
+      {profile.bio && <p className="mt-4 max-w-xl text-lg leading-relaxed">{profile.bio}</p>}
 
-        <div className="mt-6 grid gap-3">
-          {eventTypes.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-[var(--text-muted)]">
-              No meeting times are open right now.
+      <h2 className="mt-12 text-2xl">{eventTypes.length ? "Pick what you need" : "Nothing to book right now"}</h2>
+      {eventTypes.length === 0 && <p className="mt-2 text-muted-foreground">Ask them to open a meeting time, then come back to this page.</p>}
+      <div className="mt-4 grid gap-4">
+        {eventTypes.map((et) => (
+          <Link key={et.id} href={`/u/${profile.handle}/${et.slug}`} className="press block rounded-2xl">
+            <Card style={{ "--hue": et.color } as React.CSSProperties} className="tint flex items-center justify-between gap-5 sm:p-7">
+              <div className="min-w-0">
+                <h3 className="text-2xl break-words sm:text-3xl">{et.title}</h3>
+                {et.description && <p className="mt-2 leading-relaxed">{et.description}</p>}
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {[`${et.duration_minutes} minutes`, et.location_value, et.kind === "group" ? `up to ${et.max_attendees} people` : null].filter(Boolean).join(", ")}
+                </p>
+              </div>
+              <ArrowRight aria-hidden className="size-6 shrink-0" />
             </Card>
-          ) : (
-            eventTypes.map((et) => (
-              <Link key={et.id} href={`/u/${profile.handle}/${et.slug}`}>
-                <Card className="group flex items-center justify-between gap-4 p-5 transition-all hover:border-[var(--primary)] hover:shadow-md">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: et.color }} />
-                      <h2 className="text-base font-bold">{et.title}</h2>
-                      <Badge tone="neutral">{et.kind.replaceAll("_", " ")}</Badge>
-                    </div>
-                    {et.description && <p className="mt-1 text-sm text-[var(--text-muted)]">{et.description}</p>}
-                    <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
-                      <span className="flex items-center gap-1 font-mono-tabular">
-                        <Clock className="h-3.5 w-3.5" /> {et.duration_minutes} min
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" /> {et.location_value}
-                      </span>
-                      {et.kind === "group" && (
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3.5 w-3.5" /> Up to {et.max_attendees}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--primary)]" />
-                </Card>
-              </Link>
-            ))
-          )}
-        </div>
-
-        <p className="mt-8 text-center text-xs text-[var(--text-muted)]">
-          Powered by <Link href="/" className="font-semibold text-[var(--primary)] hover:underline">Cadence</Link>
-        </p>
+          </Link>
+        ))}
       </div>
-    </div>
+    </BookingShell>
   );
 }

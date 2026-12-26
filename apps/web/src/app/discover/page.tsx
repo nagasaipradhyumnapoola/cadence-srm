@@ -5,7 +5,9 @@ import { Compass, RefreshCw, MapPin, Calendar, ExternalLink, Bookmark, CalendarP
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Badge, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, Chips, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Toggle } from "@/components/ui/toggle";
+import { hue } from "@/lib/hue";
 import { cn, formatIstDateTime } from "@/lib/utils";
 
 interface EventRow {
@@ -148,61 +150,74 @@ export default function DiscoverPage() {
         actions={
           user && (
             <Button variant="outline" onClick={() => void refresh()} disabled={agentBusy}>
-              <RefreshCw className={cn("h-4 w-4", agentBusy && "animate-spin")} /> {agentBusy ? "Checking" : "Check for new"}
+              <RefreshCw className={cn("size-4", agentBusy && "animate-spin")} /> {agentBusy ? "Checking" : "Check for new"}
             </Button>
           )
         }
       />
 
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
+      <div className="mb-7 flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
         <Input type="search" aria-label="Search events" placeholder="Search events" value={q} onChange={(e) => setQ(e.target.value)} className="sm:w-64" />
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-          {([["all", "All"], ["internal", "SRM KTR"], ["external", "Chennai"]] as const).map(([id, label]) => (
-            <FilterChip key={id} on={scope === id} onClick={() => setScope(id)}>{label}</FilterChip>
-          ))}
-          {savedIds.size > 0 && <FilterChip on={onlySaved} onClick={() => setOnlySaved((v) => !v)}>Saved</FilterChip>}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Chips
+            label="Where"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "all", label: "All" },
+              { value: "internal", label: "SRM KTR" },
+              { value: "external", label: "Chennai" },
+            ]}
+          />
+          {savedIds.size > 0 && (
+            <Toggle variant="outline" pressed={onlySaved} onPressedChange={setOnlySaved}>
+              Saved
+            </Toggle>
+          )}
         </div>
       </div>
 
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Skeleton className="h-44" />
           <Skeleton className="h-44" />
         </div>
       ) : failed ? (
-        <EmptyState icon={<Compass className="h-5 w-5" />} title="Events did not load" description="Check your connection and try again." action={<Button onClick={() => void load()}>Try again</Button>} />
+        <EmptyState icon={<Compass className="size-5" />} title="Events did not load" description="Check your connection and try again." action={<Button onClick={() => void load()}>Try again</Button>} />
       ) : shown.length === 0 ? (
-        <EmptyState icon={<Compass className="h-5 w-5" />} title="No events found" description={q ? "Try fewer words." : "New events show here after they are checked against their own page."} />
+        <EmptyState icon={<Compass className="size-5" />} title="No events found" description={q ? "Try fewer words." : "New events show here after they are checked against their own page."} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {shown.map((evt) => {
             const isSaved = savedIds.has(evt.id);
             return (
-              <Card key={evt.id} className="flex flex-col justify-between">
+              <Card key={evt.id} style={hue(evt.title)} className="tint flex flex-col justify-between">
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      <Badge tone={evt.scope === "internal" ? "teal" : "amber"}>{evt.scope === "internal" ? "SRM KTR" : "Chennai"}</Badge>
-                      <Badge tone="neutral">{evt.category}</Badge>
+                      <Badge variant={evt.scope === "internal" ? "secondary" : "warning"}>{evt.scope === "internal" ? "SRM KTR" : "Chennai"}</Badge>
+                      <Badge variant="outline">{evt.category}</Badge>
                     </div>
                     <Button variant="ghost" size="icon" className="-mr-2 -mt-2" aria-pressed={isSaved} aria-label={isSaved ? `Remove ${evt.title} from saved` : `Save ${evt.title}`} onClick={() => void toggleSave(evt)}>
-                      <Bookmark className={cn("h-5 w-5", isSaved && "fill-current text-[var(--primary)]")} />
+                      <Bookmark className={cn("size-5", isSaved && "fill-current text-primary")} />
                     </Button>
                   </div>
-                  <h2 className="mt-1 text-base font-bold">{evt.title}</h2>
-                  <p className="text-sm text-[var(--text-muted)]">{evt.organizer}</p>
-                  {evt.summary && <p className="mt-2 line-clamp-4 text-sm">{evt.summary}</p>}
-                  <div className="mt-3 space-y-1.5 text-sm text-[var(--text-muted)]">
-                    {evt.starts_at && <p className="flex items-center gap-2"><Calendar className="h-4 w-4 shrink-0" /> {formatIstDateTime(evt.starts_at)}</p>}
-                    {evt.venue && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" /> {evt.venue}</p>}
-                    {(evt.fee || evt.eligibility) && <p>{[evt.fee && `Fee: ${evt.fee}`, evt.eligibility].filter(Boolean).join(" · ")}</p>}
+                  <h2 className="mt-2 text-2xl break-words">{evt.title}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{evt.organizer}</p>
+                  {evt.summary && <p className="mt-3 line-clamp-4 leading-relaxed">{evt.summary}</p>}
+                  <div className="mt-3 flex flex-col gap-1.5 text-sm text-muted-foreground">
+                    {evt.starts_at && <p className="flex items-center gap-2"><Calendar className="size-4 shrink-0" /> {formatIstDateTime(evt.starts_at)}</p>}
+                    {evt.venue && <p className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /> {evt.venue}</p>}
+                    {(evt.fee || evt.eligibility) && <p>{[evt.fee && `Fee: ${evt.fee}`, evt.eligibility].filter(Boolean).join(", ")}</p>}
                   </div>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border)] pt-4">
-                  {evt.starts_at && <Button size="sm" variant="secondary" onClick={() => void addToCalendar(evt)}><CalendarPlus className="h-4 w-4" /> Add to calendar</Button>}
-                  <a href={evt.registration_url || evt.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-xs font-semibold hover:bg-[var(--surface-muted)]">
-                    {evt.registration_url ? "Register" : "Event page"} <ExternalLink className="h-4 w-4" />
-                  </a>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  {evt.starts_at && <Button onClick={() => void addToCalendar(evt)}><CalendarPlus className="size-4" /> Add to calendar</Button>}
+                  <Button variant="outline" asChild>
+                    <a href={evt.registration_url || evt.source_url} target="_blank" rel="noopener noreferrer">
+                      {evt.registration_url ? "Register" : "Event page"} <ExternalLink />
+                    </a>
+                  </Button>
                 </div>
               </Card>
             );
@@ -210,13 +225,5 @@ export default function DiscoverPage() {
         </div>
       )}
     </AppShell>
-  );
-}
-
-function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cn("h-10 shrink-0 cursor-pointer rounded-full border px-4 text-sm font-semibold", on ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "border-[var(--border)] text-[var(--text-muted)]")}>
-      {children}
-    </button>
   );
 }

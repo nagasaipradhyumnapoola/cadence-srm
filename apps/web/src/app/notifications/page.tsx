@@ -6,7 +6,7 @@ import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui";
+import { Button, EmptyState, List, PageHeader, Skeleton } from "@/components/ui";
 import { cn, formatIstDateTime } from "@/lib/utils";
 
 interface NotifRow {
@@ -73,46 +73,46 @@ function Notifications() {
         actions={
           unread && user ? (
             <Button variant="outline" onClick={() => void run(table().update(read()).eq("user_id", user.id).eq("delivery_status", "unread"))}>
-              <CheckCheck className="h-4 w-4" /> Mark all as read
+              <CheckCheck className="size-4" /> Mark all as read
             </Button>
           ) : undefined
         }
       />
       {failed ? (
-        <EmptyState icon={<Bell className="h-5 w-5" />} title="Notifications did not load" description="Check your connection and try again." action={<Button onClick={() => void load()}>Try again</Button>} />
+        <EmptyState icon={<Bell className="size-5" />} title="Notifications did not load" description="Check your connection and try again." action={<Button onClick={() => void load()}>Try again</Button>} />
       ) : !rows ? (
         <Skeleton className="h-64" />
       ) : rows.length === 0 ? (
-        <EmptyState icon={<Bell className="h-5 w-5" />} title="Nothing new" description="Exam dates from your class, new marks, and meeting requests show here." />
+        <EmptyState icon={<Bell className="size-5" />} title="Nothing new" description="Exam dates from your class, new marks, and meeting requests show here." />
       ) : (
-        <Card className="divide-y divide-[var(--border)] p-0">
+        <List>
           {rows.map((n) => {
             const fresh = n.delivery_status === "unread";
             const text = (
               <>
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                  {fresh && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--primary)]"><span className="sr-only">New</span></span>}
+                <span className="flex items-center gap-2 leading-snug">
+                  {fresh && <span className="size-2 shrink-0 rounded-full bg-primary"><span className="sr-only">New</span></span>}
                   {n.title}
                 </span>
-                <span className="mt-0.5 block break-words text-sm text-[var(--text-muted)]">{n.body}</span>
-                <span className="mt-1 block text-xs text-[var(--text-muted)]">{formatIstDateTime(n.created_at)}</span>
+                <span className="mt-1 block break-words text-sm text-muted-foreground">{n.body}</span>
+                <span className="mt-1 block text-sm text-muted-foreground">{formatIstDateTime(n.created_at)}</span>
               </>
             );
             const markRead = () => fresh && void run(table().update(read()).eq("id", n.id));
             return (
-              <div key={n.id} className={cn("flex items-start gap-1 pr-1", fresh && "bg-[var(--primary-soft)]")}>
+              <div key={n.id} className={cn("flex items-start gap-1 pr-1", fresh && "bg-(--primary-soft)")}>
                 {n.deep_link ? (
-                  <Link href={n.deep_link} onClick={markRead} className="min-w-0 flex-1 px-4 py-3">{text}</Link>
+                  <Link href={n.deep_link} onClick={markRead} className="min-w-0 flex-1 px-5 py-4">{text}</Link>
                 ) : (
-                  <button type="button" onClick={markRead} className={cn("min-w-0 flex-1 px-4 py-3 text-left", fresh && "cursor-pointer")}>{text}</button>
+                  <button type="button" onClick={markRead} className={cn("min-w-0 flex-1 px-5 py-4 text-left", fresh && "cursor-pointer")}>{text}</button>
                 )}
                 <Button variant="ghost" size="icon" aria-label={`Delete: ${n.title}`} onClick={() => void run(table().delete().eq("id", n.id))}>
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="size-4" />
                 </Button>
               </div>
             );
           })}
-        </Card>
+        </List>
       )}
     </>
   );

@@ -35,7 +35,7 @@ export function formatIstTime(iso: string): string {
 }
 
 export function formatBytes(bytes: number): string {
-  if (!bytes || bytes <= 0) return "—";
+  if (!bytes || bytes <= 0) return "";
   const units = ["B", "KB", "MB", "GB"];
   const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   return `${(bytes / Math.pow(1024, idx)).toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
@@ -68,4 +68,9 @@ export function relativeDay(from: string, to: string): string {
 export function formatClock(time: string): string {
   const [h, m] = time.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** Booked meetings are stored as "15 Min Sync · Asha". Middle dots are a storage detail, so people read "15 Min Sync with Asha". */
+export function meetingName(title: string): string {
+  return title.replace(" · ", " with ");
 }

@@ -6,10 +6,12 @@ import { currentTermCourses, getTodayIsoIST } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { clock, setFocus, useFocus } from "@/components/focus-timer";
 import { useApp } from "@/components/providers";
-import { Button, Card, Input, PageHeader } from "@/components/ui";
+import { Sun } from "@/components/brand";
+import { Button, Card, Chips, Input, List, PageHeader, Section } from "@/components/ui";
+import { hue } from "@/lib/hue";
 import { usePersonalRows, type FocusRow, type TaskRow } from "@/lib/personal-rows";
 import { createClient } from "@/lib/supabase/client";
-import { cn, daysBetween, formatDay, formatIstTime, istDate } from "@/lib/utils";
+import { daysBetween, formatDay, formatIstTime, istDate } from "@/lib/utils";
 
 const LENGTHS = [15, 25, 45, 60, 90];
 
@@ -63,32 +65,30 @@ function Focus() {
 
   const total = (state?.minutes ?? length) * 60000;
   const left = state ? leftMs : total;
-  const RADIUS = 88;
-  const around = 2 * Math.PI * RADIUS;
 
   return (
     <>
-      <PageHeader title="Focus" />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="flex flex-col items-center py-8">
-          <div className="relative">
-            <svg viewBox="0 0 200 200" className="h-56 w-56 -rotate-90" aria-hidden>
-              <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="var(--surface-muted)" strokeWidth="10" />
-              <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="var(--primary)" strokeWidth="10" strokeLinecap="round" strokeDasharray={around} strokeDashoffset={around * (1 - left / total)} />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
-              <span role="timer" className="font-mono-tabular text-4xl font-extrabold">{clock(left)}</span>
-              {state && <span className="mt-1 line-clamp-2 text-sm text-[var(--text-muted)]">{state.endsAt ? state.label || "Focus" : "Paused"}</span>}
+      <PageHeader title="Focus" subtitle="The sun goes down as your time runs out." />
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
+        <div className="flex flex-col items-center">
+          {/* The sun stands on the horizon at the start and is gone below it at the end. */}
+          <div aria-hidden className="relative h-44 w-full max-w-lg overflow-hidden border-b-2 border-foreground/25 sm:h-72">
+            <div className="absolute inset-x-0 bottom-0 flex justify-center transition-transform duration-1000 ease-linear" style={{ transform: `translateY(${(1 - left / total) * 100}%)` }}>
+              <Sun turning={Boolean(state?.endsAt)} className="size-42 sm:size-68" />
             </div>
+          </div>
+          <div className="mt-5 text-center">
+            <span role="timer" className="num text-6xl sm:text-8xl">{clock(left)}</span>
+            {state && <p className="mt-3 text-muted-foreground">{state.endsAt ? state.label || "Focus" : "Paused"}</p>}
           </div>
           {state ? (
             <div className="mt-6 flex gap-3">
               {state.endsAt ? (
-                <Button size="lg" onClick={() => setFocus({ ...state, endsAt: null, leftMs })}><Pause className="h-4 w-4" /> Pause</Button>
+                <Button size="lg" onClick={() => setFocus({ ...state, endsAt: null, leftMs })}><Pause className="size-4" /> Pause</Button>
               ) : (
-                <Button size="lg" onClick={() => setFocus({ ...state, endsAt: Date.now() + state.leftMs })}><Play className="h-4 w-4" /> Resume</Button>
+                <Button size="lg" onClick={() => setFocus({ ...state, endsAt: Date.now() + state.leftMs })}><Play className="size-4" /> Resume</Button>
               )}
-              <Button size="lg" variant="outline" onClick={() => setFocus(null)}><Square className="h-4 w-4" /> Stop</Button>
+              <Button size="lg" variant="outline" onClick={() => setFocus(null)}><Square className="size-4" /> Stop</Button>
             </div>
           ) : (
             <form
@@ -96,54 +96,61 @@ function Focus() {
                 e.preventDefault();
                 setFocus({ id: crypto.randomUUID(), label: label.trim(), minutes: length, endsAt: Date.now() + total, leftMs: total });
               }}
-              className="mt-6 w-full max-w-sm space-y-4"
+              className="mt-6 flex w-full max-w-md flex-col gap-4"
             >
-              <div role="group" aria-label="Minutes" className="flex justify-center gap-2">
-                {LENGTHS.map((n) => (
-                  <button key={n} type="button" aria-pressed={length === n} aria-label={`${n} minutes`} onClick={() => setLength(n)} className={cn("h-11 flex-1 cursor-pointer rounded-xl border text-sm font-semibold", length === n ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "border-[var(--border)] text-[var(--text-muted)]")}>
-                    {n}
-                  </button>
-                ))}
-              </div>
+              <Chips
+                label="Minutes"
+                className="mx-0 justify-between px-0 sm:flex-nowrap"
+                value={String(length)}
+                onChange={(v) => setLength(Number(v))}
+                options={LENGTHS.map((n) => ({ value: String(n), label: <span aria-label={`${n} minutes`}>{n}</span> }))}
+              />
               <Input list="focus-labels" aria-label="What are you studying?" placeholder="What are you studying?" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} />
               <datalist id="focus-labels">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
-              <Button type="submit" size="lg" className="w-full"><Play className="h-4 w-4" /> Start</Button>
+              <Button type="submit" size="lg" className="w-full"><Play className="size-4" /> Start</Button>
             </form>
           )}
-        </Card>
+        </div>
 
-        <div className="space-y-6">
+        <div className="flex flex-col gap-10">
           <Card>
-            <dl className="grid grid-cols-3 gap-1 text-center">
+            <dl className="grid grid-cols-3 divide-x divide-border text-center">
               {[["Today", hours(byDay.get(today) ?? 0)], ["Last 7 days", hours(weekMinutes)], ["Streak", `${streak} ${streak === 1 ? "day" : "days"}`]].map(([name, value]) => (
                 <div key={name} className="flex flex-col-reverse justify-end">
-                  <dt className="text-xs text-[var(--text-muted)]">{name}</dt>
-                  <dd className="text-lg font-extrabold">{value}</dd>
+                  <dt className="text-sm text-muted-foreground">{name}</dt>
+                  <dd className="num mb-1.5 text-2xl">{value}</dd>
                 </div>
               ))}
             </dl>
             {bySubject.length > 0 && (
-              <ul className="mt-4 space-y-2 border-t border-[var(--border)] pt-4 text-sm">
+              <ul className="mt-6 flex flex-col gap-4">
                 {bySubject.slice(0, 6).map(([name, m]) => (
-                  <li key={name} className="flex justify-between gap-3"><span className="min-w-0 truncate">{name}</span><span className="shrink-0 text-[var(--text-muted)]">{hours(m)}</span></li>
+                  <li key={name} style={hue(name)} className="text-sm">
+                    <span className="flex justify-between gap-3">
+                      <span className="min-w-0 truncate">{name}</span>
+                      <span className="shrink-0 text-muted-foreground">{hours(m)}</span>
+                    </span>
+                    <span aria-hidden className="mt-2 block h-2 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full rounded-full bg-hue" style={{ width: `${(m / bySubject[0][1]) * 100}%` }} />
+                    </span>
+                  </li>
                 ))}
               </ul>
             )}
           </Card>
           {rows.length > 0 && (
-            <section>
-              <h2 className="mb-2.5 text-sm font-bold">Recent sessions</h2>
-              <Card className="divide-y divide-[var(--border)] p-0">
+            <Section title="Recent sessions">
+              <List>
                 {[...rows].sort((a, b) => b.ended_at.localeCompare(a.ended_at)).slice(0, 8).map((r) => (
-                  <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{r.label || "Focus"}</span><span className="text-xs text-[var(--text-muted)]">{formatDay(istDate(r.ended_at))}, {formatIstTime(r.ended_at)}</span></span>
+                  <div key={r.id} className="flex items-center justify-between gap-3 px-5 py-4">
+                    <span className="min-w-0"><span className="block truncate leading-snug">{r.label || "Focus"}</span><span className="text-sm text-muted-foreground">{formatDay(istDate(r.ended_at))}, {formatIstTime(r.ended_at)}</span></span>
                     <span className="shrink-0 text-sm">{r.minutes} min</span>
                   </div>
                 ))}
-              </Card>
-            </section>
+              </List>
+            </Section>
           )}
-          {onDevice && <p className="text-xs text-[var(--text-muted)]">Saved on this device for now. Sessions move to your account when the server is reachable.</p>}
+          {onDevice && <p className="text-sm text-muted-foreground">Saved on this device for now. Sessions move to your account when the server is reachable.</p>}
         </div>
       </div>
     </>

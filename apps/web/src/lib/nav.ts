@@ -35,7 +35,7 @@ export interface NavArea {
   pages: NavPage[];
 }
 
-/** Five areas. Every page is at most two taps away on any screen size. */
+/** Five areas. Phones show the first four as tabs, and Ask sits behind the sun button with search. */
 export const NAV_AREAS: NavArea[] = [
   { label: "Today", icon: Sun, pages: [{ href: "/today", label: "Today", icon: Sun, keywords: "home next class now" }] },
   {
@@ -77,6 +77,8 @@ export const MENU_PAGES: NavPage[] = [
   { href: "/settings", label: "Settings", icon: Settings, keywords: "profile" },
   { href: "/downloads", label: "Get the apps", icon: Download, keywords: "apk android windows" },
 ];
+
+export const ASK_AREA = NAV_AREAS[NAV_AREAS.length - 1];
 
 export function isOnPage(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

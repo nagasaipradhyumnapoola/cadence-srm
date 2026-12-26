@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { Download, Smartphone, Monitor, ArrowLeft } from "lucide-react";
-import { Button, Card, Badge, Logo } from "@/components/ui";
+import { Download } from "lucide-react";
+import { Sun, Wordmark } from "@/components/brand";
+import { Button, Card } from "@/components/ui";
 import { formatBytes } from "@/lib/utils";
 
 interface ReleaseItem {
@@ -16,125 +17,72 @@ interface ReleaseItem {
   size_bytes: number;
 }
 
+const APPS = [
+  { platform: "android-apk", name: "Android", button: "Download for Android", color: "#c3cfa3", steps: "Open the file on your phone. If Android asks, allow installs from your browser." },
+  { platform: "windows-exe", name: "Windows", button: "Download for Windows", color: "#a6c0d6", steps: "Run the file. If Windows shows a warning, choose More info, then Run anyway." },
+] as const;
+
 export default function DownloadsPage() {
-  const [releases, setReleases] = useState<ReleaseItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [releases, setReleases] = useState<ReleaseItem[] | null>(null);
 
   useEffect(() => {
     fetch("/api/v1/releases")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d) setReleases(d.releases ?? []);
-      })
-      .finally(() => setLoading(false));
+      .then((d) => setReleases(d?.releases ?? []))
+      .catch(() => setReleases([]));
   }, []);
 
-  const apk = releases.find((r) => r.platform === "android-apk");
-  const exe = releases.find((r) => r.platform === "windows-exe");
-
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text)]">
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-        <div className="mb-10 flex items-center justify-between">
-          <Link href="/" className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back
+    <div className="relative min-h-dvh overflow-hidden">
+      <Sun turning className="pointer-events-none absolute -top-44 -right-48 size-96 opacity-90 sm:size-160" />
+      <div className="relative mx-auto max-w-5xl px-4 pb-16 sm:px-6">
+        <header className="flex h-20 items-center justify-between">
+          <Link href="/" aria-label="Cadence home" className="flex h-11 items-center gap-2">
+            <Sun className="size-10" />
+            <Wordmark className="h-[1.4rem]" />
           </Link>
-          <Link href="/today">
-            <Button variant="outline" size="sm">Open Web App</Button>
-          </Link>
-        </div>
-
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Download Cadence
-            </h1>
-            <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-              For Android and Windows.
-            </p>
-          </div>
-          <Logo />
-        </div>
-
-        <div className="mt-8 grid gap-5 sm:grid-cols-2">
-          {/* Android */}
-          <Card className="flex flex-col justify-between p-6">
-            <div>
-              <div className="flex items-center justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
-                  <Smartphone className="h-5 w-5" />
-                </div>
-                <Badge tone={apk ? "green" : "neutral"}>
-                  {apk ? `v${apk.version}` : loading ? "..." : "Soon"}
-                </Badge>
-              </div>
-              <h2 className="mt-5 text-xl font-extrabold">Android</h2>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                {apk ? `APK · ${formatBytes(apk.size_bytes)}` : "Mobile app"}
-              </p>
-
-              {apk && (
-                <div className="mt-5 flex items-center gap-3.5">
-                  <div className="shrink-0 rounded-xl border border-[var(--border)] bg-white p-2">
-                    <QRCodeSVG value={apk.download_url} size={68} />
+          <Button variant="outline" className="bg-background/80 backdrop-blur-md hover:bg-background" asChild>
+            <Link href="/today">Open in browser</Link>
+          </Button>
+        </header>
+        <main id="main" className="pt-14 sm:pt-24">
+          <h1 className="text-4xl sm:text-6xl">Get the app</h1>
+          <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted-foreground">The same Cadence, with its own icon. On an iPhone, open this site in Safari and choose Add to Home Screen.</p>
+          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2">
+            {APPS.map((app) => {
+              const release = releases?.find((r) => r.platform === app.platform);
+              return (
+                <Card key={app.platform} style={{ "--hue": app.color } as React.CSSProperties} className="tint flex flex-col justify-between gap-10 p-6 sm:p-8">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-3xl">{app.name}</h2>
+                      <p className="mt-2 text-muted-foreground">{release ? `Version ${release.version}, ${formatBytes(release.size_bytes)}` : releases ? "Not out yet" : "Checking"}</p>
+                    </div>
+                    {release && app.platform === "android-apk" && (
+                      <div className="hidden shrink-0 rounded-2xl bg-foreground p-2.5 md:block">
+                        <QRCodeSVG value={release.download_url} size={92} bgColor="transparent" title="Scan with your phone to download the Android app" />
+                      </div>
+                    )}
                   </div>
-                  <p className="text-xs font-medium text-[var(--text-muted)]">
-                    Scan to install
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6">
-              {apk ? (
-                <a href={apk.download_url} download className="block">
-                  <Button size="lg" className="w-full whitespace-nowrap">
-                    <Download className="h-4 w-4 shrink-0" />
-                    Download APK
-                  </Button>
-                </a>
-              ) : (
-                <Button size="lg" className="w-full" disabled>
-                  Coming soon
-                </Button>
-              )}
-            </div>
-          </Card>
-
-          {/* Windows */}
-          <Card className="flex flex-col justify-between p-6">
-            <div>
-              <div className="flex items-center justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                  <Monitor className="h-5 w-5" />
-                </div>
-                <Badge tone={exe ? "green" : "neutral"}>
-                  {exe ? `v${exe.version}` : loading ? "..." : "Soon"}
-                </Badge>
-              </div>
-              <h2 className="mt-5 text-xl font-extrabold">Windows</h2>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                {exe ? `EXE · ${formatBytes(exe.size_bytes)}` : "Desktop app"}
-              </p>
-            </div>
-
-            <div className="mt-6">
-              {exe ? (
-                <a href={exe.download_url} download className="block">
-                  <Button size="lg" variant="accent" className="w-full whitespace-nowrap">
-                    <Download className="h-4 w-4 shrink-0" />
-                    Download .exe
-                  </Button>
-                </a>
-              ) : (
-                <Button size="lg" variant="accent" className="w-full" disabled>
-                  Coming soon
-                </Button>
-              )}
-            </div>
-          </Card>
-        </div>
+                  <div>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{app.steps}</p>
+                    {release ? (
+                      <Button size="lg" className="mt-5 w-full" asChild>
+                        <a href={release.download_url} download>
+                          <Download /> {app.button}
+                        </a>
+                      </Button>
+                    ) : (
+                      <Button size="lg" className="mt-5 w-full" disabled>
+                        {app.button}
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </main>
       </div>
     </div>
   );

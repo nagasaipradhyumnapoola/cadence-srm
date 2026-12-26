@@ -7,9 +7,10 @@ import { ArrowLeft, Bookmark, FileText, Folder, Image as ImageIcon, Link2, Searc
 import { currentTermCourses, getTodayIsoIST } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { DocViewer, type ViewerFile } from "@/components/doc-viewer";
-import { Button, Card, EmptyState, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Button, Card, Chips, EmptyState, Input, List, PageHeader, Section, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
+import { hue } from "@/lib/hue";
 import { newRow, usePersonalRows, type BookmarkRow } from "@/lib/personal-rows";
 import type { LibraryHit, LibraryItem, LibraryShelf, LibrarySubjectDetail, LibrarySubjectSummary } from "@/lib/study-library-types";
 import { cn } from "@/lib/utils";
@@ -130,27 +131,29 @@ function Browse({ initialQuery }: { initialQuery: string }) {
   }, [supabase, user]);
 
   return (
-    <>
-      <PageHeader title="Study library" subtitle={info ? `${info.files.toLocaleString("en-IN")} papers, question banks and notes for ${info.subjects} subjects.` : "Papers, question banks and notes."} />
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-        <Input type="search" aria-label="Search the library" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Subject, unit, or course code, like DBMS unit 2" className="h-12 pl-10" />
-      </div>
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-        {[null, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-          <Chip key={n ?? "all"} active={semester === n} onClick={() => setSemester(n)}>
-            {n ? `Sem ${n}` : "All"}
-          </Chip>
-        ))}
+    <div className="flex flex-col gap-10">
+      <div>
+        <PageHeader title="Library" subtitle={info ? `${info.files.toLocaleString("en-IN")} papers, question banks and notes for ${info.subjects} subjects.` : "Papers, question banks and notes."} />
+        <div className="relative">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" aria-label="Search the library" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Subject, unit or course code" className="h-15 rounded-full pr-5 pl-13 md:text-base" />
+        </div>
+        <Chips
+          label="Semester"
+          className="mt-3"
+          value={String(semester ?? "all")}
+          onChange={(v) => setSemester(v === "all" ? null : Number(v))}
+          options={[{ value: "all", label: "All" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `Sem ${n}` }))]}
+        />
       </div>
 
-      {failed && <p role="alert" className="mt-6 text-sm text-[var(--danger)]">The library did not load. Check your connection and try again.</p>}
+      {failed && <p role="alert" className="text-destructive">The library did not load. Check your connection and try again.</p>}
 
       {!q && !semester && mine.length > 0 && (
         <Section title="Your courses">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={SHELF}>
             {mine.map((c) => (
-              <SubjectCard key={c.code} href={c.subject ? `/study?subject=${c.subject.slug}` : `/study?code=${encodeURIComponent(c.code)}`} name={c.title} short={null} detail={c.subject ? counts(c.subject) : "Past papers by course code"} tag={c.code} />
+              <SubjectCard key={c.code} href={c.subject ? `/study?subject=${c.subject.slug}` : `/study?code=${encodeURIComponent(c.code)}`} name={c.title} short={c.subject?.short} detail={c.subject ? counts(c.subject) : "Past papers"} tag={c.code} />
             ))}
           </div>
         </Section>
@@ -158,24 +161,24 @@ function Browse({ initialQuery }: { initialQuery: string }) {
 
       {!q && !semester && saved.rows.length > 0 && (
         <Section title="Saved">
-          <Card className="divide-y divide-[var(--border)] p-0">
+          <List>
             {saved.rows.slice(0, 12).map((b) => (
-              <Link key={b.id} href={`/study?subject=${b.slug}&open=${b.resource_key}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-[var(--surface-muted)]">
-                <Bookmark className="h-4 w-4 shrink-0 fill-current text-[var(--primary)]" />
+              <Link key={b.id} href={`/study?subject=${b.slug}&open=${b.resource_key}`} style={hue(b.subject)} className="flex min-h-16 items-center gap-4 px-5 py-3 hover:bg-muted">
+                <Bookmark aria-hidden className="size-5 shrink-0 fill-current text-hue" />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{b.name}</span>
-                  <span className="block truncate text-xs text-[var(--text-muted)]">{b.subject}</span>
+                  <span className="block truncate">{b.name}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{b.subject}</span>
                 </span>
               </Link>
             ))}
-          </Card>
+          </List>
         </Section>
       )}
 
       {subjects === null && !failed && (
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 9 }, (_, i) => (
-            <Skeleton key={i} className="h-20" />
+        <div className={SHELF}>
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="h-44" />
           ))}
         </div>
       )}
@@ -184,7 +187,7 @@ function Browse({ initialQuery }: { initialQuery: string }) {
         <>
           {(q ? [{ title: "Subjects", list: subjects }] : bySemester(subjects, semester)).map((group) => (
             <Section key={group.title} title={group.title}>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={SHELF}>
                 {group.list.map((s) => (
                   <SubjectCard key={s.slug} href={`/study?subject=${s.slug}`} name={s.name} short={s.short} detail={counts(s)} />
                 ))}
@@ -196,17 +199,17 @@ function Browse({ initialQuery }: { initialQuery: string }) {
 
       {items.length > 0 && (
         <Section title="Files">
-          <Card className="divide-y divide-[var(--border)] p-0">
+          <List>
             {items.map((i) => (
-              <FileRow key={`${i.slug}-${i.key}`} item={i} detail={[i.subject, place(i), i.type].filter(Boolean).join(" · ")} saved={saved.has(i.key)} onOpen={() => setOpen(i)} onSave={() => saved.toggle(i, i.slug, i.subject)} />
+              <FileRow key={`${i.slug}-${i.key}`} item={i} detail={[i.subject, place(i), i.type].filter(Boolean).join(", ")} saved={saved.has(i.key)} onOpen={() => setOpen(i)} onSave={() => saved.toggle(i, i.slug, i.subject)} />
             ))}
-          </Card>
+          </List>
         </Section>
       )}
 
       {archive.length > 0 && (
         <Section title="Past papers by course code">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={SHELF}>
             {archive.map((c) => (
               <SubjectCard key={c.id} href={`/study?code=${encodeURIComponent(c.course_code)}`} name={c.course_name} tag={c.course_code} />
             ))}
@@ -215,16 +218,16 @@ function Browse({ initialQuery }: { initialQuery: string }) {
       )}
 
       {subjects?.length === 0 && items.length === 0 && archive.length === 0 && (
-        <div className="mt-6">
+        <div>
           <EmptyState
-            icon={<Search className="h-5 w-5" />}
+            icon={<Search className="size-5" />}
             title="Nothing matches that"
             description="Try the subject's full name, its short name, or the course code."
             action={
               q ? (
-                <Link href={`/assistant?q=${encodeURIComponent(`Find notes for ${q}`)}`}>
-                  <Button variant="outline">Ask Cadence to look</Button>
-                </Link>
+                <Button variant="outline" asChild>
+                  <Link href={`/assistant?q=${encodeURIComponent(`Find notes for ${q}`)}`}>Ask Cadence to look</Link>
+                </Button>
               ) : undefined
             }
           />
@@ -232,7 +235,7 @@ function Browse({ initialQuery }: { initialQuery: string }) {
       )}
 
       {info && !q && (
-        <p className="mt-8 text-xs leading-relaxed text-[var(--text-muted)]">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           Files stay with the students who shared them:{" "}
           {info.sources.map((s, i) => (
             <React.Fragment key={s.label}>
@@ -260,9 +263,11 @@ function Browse({ initialQuery }: { initialQuery: string }) {
         saved={open ? saved.has(open.key) : false}
         onToggleSave={open ? () => saved.toggle(open, open.slug, open.subject) : undefined}
       />
-    </>
+    </div>
   );
 }
+
+const SHELF = "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4";
 
 type TabId = "papers" | "questions" | "notes" | "lab" | "more";
 const TABS: Array<{ id: TabId; label: string; shelves: LibraryShelf[] }> = [
@@ -352,20 +357,59 @@ function SubjectView({ slug, openKey, tab }: { slug: string; openKey: string | n
   if (error) return <Missing message={error} />;
   if (!subject) return <Skeleton className="h-64" />;
 
-  return (
+  const files = (
     <>
+      {units.length > 1 && (
+        <Chips
+          label="Unit"
+          value={String(chosenUnit ?? "all")}
+          onChange={(v) => setUnit(v === "all" ? null : Number(v))}
+          options={[{ value: "all", label: "All units" }, ...units.map((n) => ({ value: String(n), label: `Unit ${n}` }))]}
+        />
+      )}
+      {groups.size === 0 && <p className="py-8 text-center text-muted-foreground">Nothing here matches. Try fewer words.</p>}
+      {[...groups].map(([title, list]) => {
+        const id = `${active?.id}-${title}`;
+        const all = expanded.has(id) || searching || Boolean(chosenUnit) || list.length <= GROUP_LIMIT + 2;
+        return (
+          <Section key={title} title={title} count={list.length}>
+            <List>
+              {(all ? list : list.slice(0, GROUP_LIMIT)).map((item) => (
+                <FileRow
+                  key={item.key}
+                  item={item}
+                  detail={[item.type, item.note, item.source].filter(Boolean).join(", ")}
+                  saved={saved.has(item.key)}
+                  onOpen={() => go({ open: item.key })}
+                  onSave={() => saved.toggle(item, slug, subject.name)}
+                />
+              ))}
+              {!all && (
+                <button type="button" onClick={() => setExpanded((p) => new Set(p).add(id))} className="min-h-14 w-full cursor-pointer text-muted-foreground hover:bg-muted hover:text-foreground">
+                  Show {list.length - GROUP_LIMIT} more
+                </button>
+              )}
+            </List>
+          </Section>
+        );
+      })}
+    </>
+  );
+
+  return (
+    <div style={hue(subject.name)}>
       <BackLink />
       <PageHeader
         title={subject.name}
-        subtitle={[subject.short, subject.semesters.length ? `Semester ${subject.semesters.join(" and ")}` : null, subject.codes.join(", ") || null].filter(Boolean).join(" · ")}
+        subtitle={[subject.short, subject.semesters.length ? `Semester ${subject.semesters.join(" and ")}` : null, subject.codes.join(", ") || null].filter(Boolean).join(", ")}
       />
       {(subject.tip || subject.strategies.length > 0) && (
-        <Card className="mb-5">
-          {subject.tip && <p className="text-sm">{subject.tip}</p>}
+        <Card className="tint mb-6">
+          {subject.tip && <p className="leading-relaxed">{subject.tip}</p>}
           {subject.strategies.length > 0 && (
             <details className={subject.tip ? "mt-3" : ""}>
-              <summary className="cursor-pointer text-sm font-semibold">How to prepare</summary>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-[var(--text-muted)]">
+              <summary className="cursor-pointer py-2">How to prepare</summary>
+              <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-muted-foreground">
                 {subject.strategies.map((s) => (
                   <li key={s.name}>
                     {s.url ? (
@@ -382,62 +426,25 @@ function SubjectView({ slug, openKey, tab }: { slug: string; openKey: string | n
           )}
         </Card>
       )}
-      <Input type="search" aria-label={`Search in ${subject.name}`} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this subject" className="h-12" />
-      {!searching && (
-        <div role="tablist" aria-label="Kinds of files" className="-mx-4 mt-3 flex overflow-x-auto border-b border-[var(--border)] px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={t.id === active?.id}
-              onClick={() => go({ tab: t.id })}
-              className={cn(
-                "-mb-px h-12 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-4 text-sm font-semibold",
-                t.id === active?.id ? "border-[var(--primary)] text-[var(--primary-ink)]" : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
-              )}
-            >
-              {t.label} <span className="font-normal">{t.items.length}</span>
-            </button>
-          ))}
-        </div>
+      <Input type="search" aria-label={`Search in ${subject.name}`} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this subject" className="h-13 rounded-full px-5" />
+      {searching || !active ? (
+        <div className="mt-6 flex flex-col gap-8">{files}</div>
+      ) : (
+        <Tabs value={active.id} onValueChange={(id) => go({ tab: id })} className="mt-5">
+          <TabsList variant="line" aria-label="Kinds of files">
+            {tabs.map((t) => (
+              <TabsTrigger key={t.id} value={t.id}>
+                {t.label} <span className="text-xs tabular-nums">{t.items.length}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value={active.id} className="flex flex-col gap-8">
+            {files}
+          </TabsContent>
+        </Tabs>
       )}
-      {units.length > 1 && (
-        <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-          <Chip active={!chosenUnit} onClick={() => setUnit(null)}>All units</Chip>
-          {units.map((n) => (
-            <Chip key={n} active={chosenUnit === n} onClick={() => setUnit(n)}>Unit {n}</Chip>
-          ))}
-        </div>
-      )}
-      {groups.size === 0 && <p className="mt-8 text-center text-sm text-[var(--text-muted)]">Nothing here matches. Try fewer words.</p>}
-      {[...groups].map(([title, list]) => {
-        const id = `${active?.id}-${title}`;
-        const all = expanded.has(id) || searching || Boolean(chosenUnit) || list.length <= GROUP_LIMIT + 2;
-        return (
-          <Section key={title} title={title} count={list.length}>
-            <Card className="divide-y divide-[var(--border)] p-0">
-              {(all ? list : list.slice(0, GROUP_LIMIT)).map((item) => (
-                <FileRow
-                  key={item.key}
-                  item={item}
-                  detail={[item.type, item.note, item.source].filter(Boolean).join(" · ")}
-                  saved={saved.has(item.key)}
-                  onOpen={() => go({ open: item.key })}
-                  onSave={() => saved.toggle(item, slug, subject.name)}
-                />
-              ))}
-              {!all && (
-                <button type="button" onClick={() => setExpanded((p) => new Set(p).add(id))} className="min-h-12 w-full cursor-pointer text-sm font-semibold text-[var(--primary-ink)] hover:bg-[var(--surface-muted)]">
-                  Show {list.length - GROUP_LIMIT} more
-                </button>
-              )}
-            </Card>
-          </Section>
-        );
-      })}
       <DocViewer file={open && toViewer(open, subject.name)} onClose={() => go({ open: null })} saved={open ? saved.has(open.key) : false} onToggleSave={open ? () => saved.toggle(open, slug, subject.name) : undefined} />
-    </>
+    </div>
   );
 }
 
@@ -469,7 +476,7 @@ function ArchiveView({ code }: { code: string }) {
     return (
       <>
         <BackLink />
-        <p className="mb-3 text-sm text-[var(--text-muted)]">Getting papers for {code}. The archive can take up to a minute to wake.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Getting papers for {code}. The archive can take up to a minute to wake.</p>
         <Skeleton className="h-64" />
       </>
     );
@@ -479,26 +486,26 @@ function ArchiveView({ code }: { code: string }) {
       <BackLink />
       <PageHeader title={data.course?.course_name ?? data.course_code} subtitle={data.course_code} />
       {withFiles.length === 0 ? (
-        <EmptyState icon={<FileText className="h-5 w-5" />} title="No papers for this course yet" description="The archive lists this course but has no files for it." />
+        <EmptyState icon={<FileText className="size-5" />} title="No papers for this course yet" description="The archive lists this course but has no files for it." />
       ) : (
-        <Card className="divide-y divide-[var(--border)] p-0">
+        <List>
           {withFiles.flatMap((p) =>
             (p.files ?? []).map((f) => {
-              const name = [p.title ?? data.course_code, p.exam_type, p.year].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
+              const name = [p.title ?? data.course_code, p.exam_type, p.year].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
               return (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setOpen({ name, detail: data.course?.course_name, kind: "pdf", embed: f.proxy_url, url: f.public_url ?? f.proxy_url })}
-                  className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm font-semibold hover:bg-[var(--surface-muted)]"
+                  className="flex min-h-16 w-full cursor-pointer items-center gap-4 px-5 py-3 text-left hover:bg-muted"
                 >
-                  <FileText className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                  <FileText aria-hidden className="size-5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 break-words">{name}</span>
                 </button>
               );
             })
           )}
-        </Card>
+        </List>
       )}
       <DocViewer file={open} onClose={() => setOpen(null)} />
     </>
@@ -515,41 +522,23 @@ function bySemester(subjects: LibrarySubjectSummary[], only: number | null) {
   const groups = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ title: `Semester ${n}`, list: subjects.filter((s) => s.semesters[0] === n) }));
   return [...groups, { title: "Electives and others", list: subjects.filter((s) => !s.semesters.length) }].filter((g) => g.list.length);
 }
-const toViewer = (i: LibraryItem, subject: string): ViewerFile => ({ name: i.name, detail: `${subject} · ${i.source}`, kind: i.kind, embed: i.embed, pages: i.pages, url: i.url });
+const toViewer = (i: LibraryItem, subject: string): ViewerFile => ({ name: i.name, detail: `${subject}, ${i.source}`, kind: i.kind, embed: i.embed, pages: i.pages, url: i.url });
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors",
-        active ? "border-transparent bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
-  return (
-    <section className="mt-6">
-      <h2 className="mb-2.5 break-words text-sm font-bold text-[var(--text)]">
-        {title}
-        {count !== undefined && <span className="ml-2 font-normal text-[var(--text-muted)]">{count}</span>}
-      </h2>
-      {children}
-    </section>
-  );
+/** "DBMS" when the library knows one, else the first letters of the name. */
+function shortName(name: string, short?: string | null): string {
+  if (short && short.length <= 6) return short;
+  const letters = name.split(":")[0].replace(/[^A-Za-z\s]/g, " ").split(/\s+/).filter((w) => w && !/^(and|of|the|for|to|in|with|a|an|on)$/i.test(w)).map((w) => w[0].toUpperCase());
+  return letters.length > 1 ? letters.slice(0, 5).join("") : name.slice(0, 5);
 }
 
 function SubjectCard({ href, name, short, detail, tag }: { href: string; name: string; short?: string | null; detail?: string; tag?: string }) {
   return (
-    <Link href={href} className="flex min-h-20 flex-col justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 transition-colors hover:border-[var(--primary)]">
-      <span className="line-clamp-2 text-sm font-bold text-[var(--text)]">{name}</span>
-      <span className="mt-1 text-xs text-[var(--text-muted)]">{[short, tag, detail].filter(Boolean).join(" · ")}</span>
+    <Link href={href} style={hue(name)} className="tint press flex min-h-44 flex-col rounded-2xl border p-4 hover:border-hue/60 sm:p-5">
+      <span aria-hidden className="truncate font-display text-2xl leading-tight font-bold tracking-tight text-hue sm:text-3xl">
+        {shortName(name, short)}
+      </span>
+      <span className="mt-auto line-clamp-3 pt-5 text-sm leading-snug">{name}</span>
+      <span className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{[tag, detail].filter(Boolean).join(", ")}</span>
     </Link>
   );
 }
@@ -557,16 +546,16 @@ function SubjectCard({ href, name, short, detail, tag }: { href: string; name: s
 function FileRow({ item, detail, saved, onOpen, onSave }: { item: LibraryItem; detail: string; saved: boolean; onOpen: () => void; onSave: () => void }) {
   const Icon = item.kind === "folder" ? Folder : item.kind === "image" || item.kind === "album" ? ImageIcon : item.kind === "link" ? Link2 : FileText;
   return (
-    <div className="flex items-center hover:bg-[var(--surface-muted)]">
-      <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 pl-4 text-left">
-        <Icon className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+    <div className="flex items-center hover:bg-muted">
+      <button type="button" onClick={onOpen} className="flex min-h-16 min-w-0 flex-1 cursor-pointer items-center gap-4 py-3 pl-5 text-left">
+        <Icon aria-hidden className="size-5 shrink-0 text-hue" />
         <span className="min-w-0">
-          <span className="line-clamp-2 break-words text-sm font-semibold text-[var(--text)]">{item.name}</span>
-          <span className="block truncate text-xs text-[var(--text-muted)]">{detail}</span>
+          <span className="line-clamp-2 leading-snug break-words">{item.name}</span>
+          <span className="mt-0.5 block truncate text-sm text-muted-foreground">{detail}</span>
         </span>
       </button>
-      <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? `Remove ${item.name} from saved` : `Save ${item.name}`} className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--primary)]">
-        <Bookmark className={cn("h-4 w-4", saved && "fill-current text-[var(--primary)]")} />
+      <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? `Remove ${item.name} from saved` : `Save ${item.name}`} className="flex size-14 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground">
+        <Bookmark className={cn("size-5", saved && "fill-current text-hue")} />
       </button>
     </div>
   );
@@ -574,8 +563,8 @@ function FileRow({ item, detail, saved, onOpen, onSave }: { item: LibraryItem; d
 
 function BackLink() {
   return (
-    <Link href="/study" className="-ml-2 mb-2 inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
-      <ArrowLeft className="h-4 w-4" /> Library
+    <Link href="/study" className="mb-3 inline-flex h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft className="size-4" /> Library
     </Link>
   );
 }
@@ -584,7 +573,7 @@ function Missing({ message }: { message: string }) {
   return (
     <>
       <BackLink />
-      <EmptyState icon={<FileText className="h-5 w-5" />} title="Not available" description={message} />
+      <EmptyState icon={<FileText className="size-5" />} title="Not available" description={message} />
     </>
   );
 }

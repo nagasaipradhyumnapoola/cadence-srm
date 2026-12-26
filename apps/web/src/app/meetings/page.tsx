@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, X, Download, Users, Plus, StickyNote, RefreshCw } from "lucide-react";
+import { CalendarClock, Check, X, Users, Plus, StickyNote } from "lucide-react";
 import { getTodayIsoIST } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Badge, Input, Textarea, Modal, EmptyState, PageHeader, Skeleton } from "@/components/ui";
-import { formatIstDateTime } from "@/lib/utils";
+import { Badge, Button, Card, Chips, EmptyState, Input, Modal, PageHeader, Skeleton, Textarea } from "@/components/ui";
+import { hue } from "@/lib/hue";
+import { cn, formatClock, formatIstDateTime, meetingName } from "@/lib/utils";
 
 interface MeetingRow {
   id: string;
@@ -22,6 +23,8 @@ interface MeetingRow {
   guest_email: string | null;
   meeting_notes: string | null;
 }
+
+const STATUS: Record<string, string> = { pending: "Waiting for you", confirmed: "Confirmed", cancelled: "Cancelled" };
 
 export default function MeetingsPage() {
   const { user, profile, toast } = useApp();
@@ -47,7 +50,7 @@ export default function MeetingsPage() {
     date: getTodayIsoIST(),
     start: "17:00",
     duration: 30,
-    location: "SRM KTR · Java Green",
+    location: "SRM KTR, Java Green",
   });
 
   const load = useCallback(async () => {
@@ -136,7 +139,7 @@ export default function MeetingsPage() {
         last_interaction_at: new Date().toISOString(),
       });
     }
-    toast("Meeting scheduled!", "success");
+    toast("Meeting added", "success");
     setNewOpen(false);
     void load();
   }
@@ -165,72 +168,67 @@ export default function MeetingsPage() {
     <AppShell>
       <PageHeader
         title="Meetings"
-        subtitle="Upcoming, past, and group availability."
+        subtitle="What is booked, and when everyone is free."
         actions={
           <>
             <Button variant="outline" onClick={() => setGroupOpen(true)}>
-              <Users className="h-4 w-4" /> Group Finder
+              <Users /> Find a group time
             </Button>
             <Button onClick={() => setNewOpen(true)}>
-              <Plus className="h-4 w-4" /> Schedule Meeting
+              <Plus /> Add meeting
             </Button>
           </>
         }
       />
 
-      <div className="mb-5 flex gap-2 border-b border-[var(--border)] pb-2">
-        {(["upcoming", "past", "cancelled"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold capitalize transition-colors ${
-              tab === t
-                ? "bg-[var(--primary-soft)] text-[var(--primary)]"
-                : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <Chips
+        label="Which meetings"
+        className="mb-6"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "upcoming", label: "Upcoming" },
+          { value: "past", label: "Past" },
+          { value: "cancelled", label: "Cancelled" },
+        ]}
+      />
 
       {loading ? (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
-          icon={<CalendarClock className="h-6 w-6" />}
+          icon={<CalendarClock className="size-6" />}
           title={`No ${tab} meetings`}
-          description="Share your Cadence booking link or schedule a quick sync with a classmate directly."
-          action={<Button onClick={() => setNewOpen(true)}><Plus className="h-4 w-4" /> Schedule Meeting</Button>}
+          description="Share your booking link, or add a meeting yourself."
+          action={<Button onClick={() => setNewOpen(true)}><Plus /> Add meeting</Button>}
         />
       ) : (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           {filtered.map((m) => (
-            <Card key={m.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <Card key={m.id} style={hue(m.title.split(" · ")[0])} className={cn("flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", m.status !== "cancelled" && tab === "upcoming" && "tint")}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold text-[var(--text)]">{m.title}</h3>
-                  <Badge tone={m.status === "confirmed" ? "green" : m.status === "pending" ? "amber" : "red"}>
-                    {m.status}
+                  <h2 className="text-xl break-words">{meetingName(m.title)}</h2>
+                  <Badge variant={m.status === "confirmed" ? "success" : m.status === "pending" ? "warning" : "destructive"}>
+                    {STATUS[m.status] ?? m.status}
                   </Badge>
                 </div>
-                <p className="mt-1 font-mono-tabular text-xs text-[var(--primary)]">
-                  {formatIstDateTime(m.starts_at)} · {m.location || "SRM KTR"}
+                <p className="mt-1.5 text-sm">
+                  {formatIstDateTime(m.starts_at)}, {m.location || "SRM KTR"}
                 </p>
                 {m.guest_name && (
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     With {m.guest_name} {m.guest_email ? `(${m.guest_email})` : ""}
                   </p>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <a href={`/api/v1/meetings/${m.id}/ics`}>
-                  <Button size="sm" variant="outline"><Download className="h-3.5 w-3.5" /> .ics</Button>
-                </a>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Button size="sm" variant="outline" asChild>
+                  <a href={`/api/v1/meetings/${m.id}/ics`}>Calendar file</a>
+                </Button>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -239,16 +237,16 @@ export default function MeetingsPage() {
                     setNotesDraft(m.meeting_notes || "");
                   }}
                 >
-                  <StickyNote className="h-3.5 w-3.5" /> Notes
+                  <StickyNote className="size-3.5" /> Notes
                 </Button>
                 {m.status === "pending" && (
                   <Button size="sm" onClick={() => void updateStatus(m.id, "confirmed")}>
-                    <Check className="h-3.5 w-3.5" /> Accept
+                    <Check className="size-3.5" /> Accept
                   </Button>
                 )}
                 {m.status !== "cancelled" && tab === "upcoming" && (
                   <Button size="sm" variant="ghost" onClick={() => void updateStatus(m.id, "cancelled")}>
-                    <X className="h-3.5 w-3.5 text-[var(--danger)]" /> Cancel
+                    <X className="size-3.5 text-destructive" /> Cancel
                   </Button>
                 )}
               </div>
@@ -257,91 +255,91 @@ export default function MeetingsPage() {
         </div>
       )}
 
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="Schedule a Meeting" description="Overlapping bookings are automatically blocked.">
-        <form onSubmit={createMeeting} className="space-y-4">
+      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="Add a meeting" description="Times that overlap another booking are refused.">
+        <form onSubmit={createMeeting} className="flex flex-col gap-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold">Meeting Title *</label>
+            <label className="mb-2 block text-sm text-muted-foreground">Title</label>
             <Input required value={newMtg.title} onChange={(e) => setNewMtg({ ...newMtg, title: e.target.value })} placeholder="Project Review" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold">Participant Name</label>
+              <label className="mb-2 block text-sm text-muted-foreground">Who with</label>
               <Input value={newMtg.guest_name} onChange={(e) => setNewMtg({ ...newMtg, guest_name: e.target.value })} placeholder="Classmate or teammate" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Participant Email</label>
+              <label className="mb-2 block text-sm text-muted-foreground">Their email</label>
               <Input type="email" value={newMtg.guest_email} onChange={(e) => setNewMtg({ ...newMtg, guest_email: e.target.value })} placeholder="name@srmist.edu.in" />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold">Date</label>
+              <label className="mb-2 block text-sm text-muted-foreground">Date</label>
               <Input type="date" value={newMtg.date} onChange={(e) => setNewMtg({ ...newMtg, date: e.target.value })} />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Start (IST)</label>
+              <label className="mb-2 block text-sm text-muted-foreground">Starts</label>
               <Input type="time" value={newMtg.start} onChange={(e) => setNewMtg({ ...newMtg, start: e.target.value })} />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Minutes</label>
+              <label className="mb-2 block text-sm text-muted-foreground">Minutes</label>
               <Input type="number" min={10} max={240} value={newMtg.duration} onChange={(e) => setNewMtg({ ...newMtg, duration: Number(e.target.value) })} />
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold">Location</label>
+            <label className="mb-2 block text-sm text-muted-foreground">Place</label>
             <Input value={newMtg.location} onChange={(e) => setNewMtg({ ...newMtg, location: e.target.value })} />
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setNewOpen(false)}>Cancel</Button>
-            <Button type="submit">Confirm Meeting</Button>
+            <Button type="submit">Add meeting</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title={selected?.title || "Meeting Details"}>
+      <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title={selected ? meetingName(selected.title) : "Meeting"}>
         {selected && (
-          <div className="space-y-4">
-            <p className="font-mono-tabular text-xs text-[var(--primary)]">{formatIstDateTime(selected.starts_at)}</p>
+          <div className="flex flex-col gap-4">
+            <p className="text-muted-foreground">{formatIstDateTime(selected.starts_at)}</p>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Meeting Notes & Action Items</label>
-              <Textarea value={notesDraft} onChange={(e) => setNotesDraft(e.target.value)} placeholder="Capture decisions, next steps, or links..." />
+              <label className="mb-2 block text-sm text-muted-foreground">Notes</label>
+              <Textarea value={notesDraft} onChange={(e) => setNotesDraft(e.target.value)} placeholder="What was decided, and what is next" />
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setSelected(null)}>Close</Button>
-              <Button onClick={() => void saveNotes()}>Save Notes</Button>
+              <Button onClick={() => void saveNotes()}>Save notes</Button>
             </div>
           </div>
         )}
       </Modal>
 
-      <Modal open={groupOpen} onClose={() => setGroupOpen(false)} title="Group Availability Finder" description="Find mutual confirmed-free slots across teammates using their Cadence handles.">
-        <form onSubmit={findGroupMutual} className="space-y-4">
+      <Modal open={groupOpen} onClose={() => setGroupOpen(false)} title="Find a group time" description="See when everyone is free, using their Cadence booking names.">
+        <form onSubmit={findGroupMutual} className="flex flex-col gap-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold">Teammate Handles (comma-separated)</label>
-            <Input required value={groupHandles} onChange={(e) => setGroupHandles(e.target.value)} placeholder="handle1, handle2" />
+            <label className="mb-2 block text-sm text-muted-foreground">Booking names, with commas between</label>
+            <Input required value={groupHandles} onChange={(e) => setGroupHandles(e.target.value)} placeholder="asha, rohit" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold">Date (IST)</label>
+            <label className="mb-2 block text-sm text-muted-foreground">Date</label>
             <Input type="date" value={groupDate} onChange={(e) => setGroupDate(e.target.value)} />
           </div>
-          <Button type="submit" className="w-full"><RefreshCw className="h-4 w-4" /> Find Mutual Free Slots</Button>
+          <Button type="submit" className="w-full">Find free times</Button>
         </form>
         {groupResult && (
-          <div className="mt-5 space-y-3 border-t border-[var(--border)] pt-4">
+          <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4">
             <div className="flex flex-wrap gap-2">
               {groupResult.participants.map((p) => (
-                <Badge key={p.handle} tone={p.found ? "teal" : "red"}>
+                <Badge key={p.handle} variant={p.found ? "secondary" : "destructive"}>
                   @{p.handle} {p.found ? `(${p.free_count} free)` : "not found"}
                 </Badge>
               ))}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {groupResult.mutual_slots.length === 0 ? (
-                <p className="col-span-3 text-xs text-[var(--text-muted)]">No mutual confirmed-free slots on this date.</p>
+                <p className="col-span-3 text-sm text-muted-foreground">No time works for everyone on this day.</p>
               ) : (
                 groupResult.mutual_slots.map((s) => (
-                  <div key={s.starts_at} className="rounded-xl bg-emerald-500/12 py-2 text-center font-mono-tabular text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                    {s.local_start}
+                  <div key={s.starts_at} className="rounded-xl bg-(--success)/12 py-2 text-center tabular-nums text-sm text-(--success)">
+                    {formatClock(s.local_start)}
                   </div>
                 ))
               )}
