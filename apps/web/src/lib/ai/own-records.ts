@@ -1,4 +1,5 @@
 import type { attendanceOutlook } from "@cadence/shared";
+import { needsLiveSearch } from "@/lib/ai/web-search";
 
 /** What get_my_academic_snapshot returns for a signed-in student. */
 export interface OwnRecords {
@@ -16,6 +17,13 @@ export interface OwnRecords {
   }>;
   class_exams?: Array<{ exam_name: string; subject: string; exam_date: string; start_time: string | null }>;
   open_tasks?: Array<{ title: string; due_at: string | null }>;
+}
+
+/** News that is the same for everyone, such as when results are coming, so the student's own records have no part in it. */
+export function asksForNews(question: string): boolean {
+  if (!needsLiveSearch(question)) return false;
+  const aboutResults = /\bwhen\b.*\bresults?\b|\bresults?\b.*\b(out|coming|come|released?|announced?|declared?|date)\b/i.test(question);
+  return aboutResults || !/\b(my|mine|i|we|our)\b/i.test(question);
 }
 
 const WANTS = {

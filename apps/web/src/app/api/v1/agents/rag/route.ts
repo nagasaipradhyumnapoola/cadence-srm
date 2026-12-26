@@ -11,7 +11,7 @@ import {
 } from "@cadence/shared";
 import { createRequestSupabase } from "@/lib/supabase/server";
 import { callLlmWithTools, type ChatMessage, type ToolDef } from "@/lib/ai/client";
-import { answerFromOwnRecords, type OwnRecords } from "@/lib/ai/own-records";
+import { answerFromOwnRecords, asksForNews, type OwnRecords } from "@/lib/ai/own-records";
 import { fetchCoursePapers, searchIndexedPyqCourses } from "@/lib/ai/pyq-client";
 import { needsLiveSearch, searchWeb, type WebSearchOutcome } from "@/lib/ai/web-search";
 import { daysOnly, freshEvents, withFresh } from "@/lib/event-finder";
@@ -406,7 +406,7 @@ Rules:
       // Records without a public page may be the student's own notes.
       { role: "user", content: ask(ragHits), forLearners: ask(ragHits.filter((h) => h.source_url)) },
     ],
-    tools,
+    tools: asksForNews(question) ? tools.filter((t) => t.function.name !== "get_my_academic_snapshot") : tools,
     toolHandlers: Object.fromEntries(
       Object.entries(toolHandlers).map(([name, run]) => [
         name,
@@ -418,7 +418,8 @@ Rules:
       ])
     ),
     maxToolRounds: 3,
-    privateTools: ["get_my_academic_snapshot"],
+    // Without a sign-in there are no records to keep back.
+    privateTools: uid ? ["get_my_academic_snapshot"] : [],
     maxTokens: 1000,
   });
 

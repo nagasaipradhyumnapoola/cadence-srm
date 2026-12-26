@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { keepKnownLinks } from "@/lib/ai/clean-answer";
-import { answerFromOwnRecords, type OwnRecords } from "@/lib/ai/own-records";
+import { answerFromOwnRecords, asksForNews, type OwnRecords } from "@/lib/ai/own-records";
 
 const attendance = (course_code: string, percentage: number, canMiss: number, mustAttend: number) => ({
   record_type: "attendance", course_code, title: null, metric_value: 1, metric_max: 2, percentage, grade: null, at_75_percent: { canMiss, mustAttend },
@@ -38,4 +38,9 @@ describe("answers without an AI", () => {
   it("keeps a library link when a model puts a made-up site in front", () => {
     expect(keepKnownLinks("[Unit 3](https://cadence.example/study?subject=dbms&open=a1)", [])).toBe("[Unit 3](/study?subject=dbms&open=a1)");
   });
+});
+
+it("tells news for everyone from questions about the student's own records", () => {
+  for (const q of ["When are SRM semester results coming?", "are my results out", "latest SRM fee notice", "when will I get my results"]) expect(asksForNews(q), q).toBe(true);
+  for (const q of ["what is my attendance", "my deadlines this week", "how many classes can I miss", "show my results", "attendance in DBMS"]) expect(asksForNews(q), q).toBe(false);
 });
