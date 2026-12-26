@@ -60,7 +60,7 @@ function Tasks() {
   return (
     <>
       <PageHeader title="Tasks" />
-      <form onSubmit={add} className="max-w-3xl">
+      <form onSubmit={add}>
         <div className="flex gap-2">
           <Input ref={inputRef} aria-label="New task" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="DBMS assignment tomorrow 5pm" className="h-14 rounded-full px-6" />
           <Button type="submit" className="h-14 px-6" disabled={!preview}>
@@ -82,7 +82,7 @@ function Tasks() {
         </div>
       )}
       {groups.map((g) => (
-        <Section key={g.title} title={g.title} count={g.items.length} className="mt-8 max-w-3xl">
+        <Section key={g.title} title={g.title} count={g.items.length} className="mt-7">
           <List>
             {g.items.map((t) => (
               <TaskItem key={t.id} task={t} today={today} onToggle={() => void save({ ...t, done_at: new Date().toISOString() })}>
@@ -95,7 +95,7 @@ function Tasks() {
         </Section>
       ))}
       {done.length > 0 && (
-        <section className="mt-6 max-w-3xl">
+        <section className="mt-6">
           <Button variant="ghost" size="sm" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
             {showDone ? "Hide" : "Show"} {done.length} done
           </Button>

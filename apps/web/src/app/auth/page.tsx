@@ -79,7 +79,7 @@ export default function AuthPage() {
         </Link>
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
-          <h1 className="text-[clamp(2.75rem,14vw,5rem)]">{mode === "signin" ? <>Welcome <em>back</em></> : <>Join <em>Cadence</em></>}</h1>
+          <h1 className="text-[clamp(2.5rem,min(13vw,10dvh),4.5rem)]">{mode === "signin" ? <>Welcome <em>back</em></> : <>Join <em>Cadence</em></>}</h1>
           <p className="mt-4 leading-relaxed text-muted-foreground">
             {mode === "signin" ? "Your day is the same on your phone, laptop and the web." : "Make an account, then bring in your timetable from SRM."}
           </p>

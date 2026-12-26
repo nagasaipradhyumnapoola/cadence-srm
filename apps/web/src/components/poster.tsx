@@ -39,9 +39,9 @@ export function Stats({ items, className }: { items: Stat[]; className?: string 
   return (
     <dl className={cn("flex border-t border-foreground/30", className)}>
       {items.map((s, i) => (
-        <div key={s.label} className={cn("relative min-w-0 flex-1 pt-3", i > 0 && "pl-4 before:absolute before:top-0 before:left-0 before:h-6 before:w-px before:bg-foreground/30 sm:pl-6")}>
-          <dt className="truncate text-sm font-light italic sm:text-base">{s.label}</dt>
-          <dd className="num mt-1.5 text-[1.75rem] break-words sm:text-4xl">
+        <div key={s.label} className={cn("relative min-w-0 flex-1 pt-2.5", i > 0 && "pl-4 before:absolute before:top-0 before:left-0 before:h-6 before:w-px before:bg-foreground/30 sm:pl-6")}>
+          <dt className="truncate text-sm font-light italic">{s.label}</dt>
+          <dd className="num mt-1 text-2xl break-words sm:text-3xl">
             {s.value}
             {s.unit && <span className="ml-1.5 text-base font-light tracking-normal italic sm:text-lg">{s.unit}</span>}
           </dd>
@@ -54,7 +54,7 @@ export function Stats({ items, className }: { items: Stat[]; className?: string 
 /** A white sheet with a curved bite out of its top corner. The bite holds round buttons. */
 export function Sheet({ corner, className, children }: { corner?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("sheet relative rounded-3xl p-6 sm:p-9", className)}>
+    <div className={cn("sheet relative rounded-3xl p-5 sm:p-7", className)}>
       {corner && (
         <div className="absolute top-0 right-0 flex items-center gap-1 rounded-bl-3xl bg-(--page) pb-3 pl-3 text-white">
           <span aria-hidden className="absolute top-0 -left-9 size-9 bg-[radial-gradient(circle_at_0_100%,transparent_2.2rem,var(--page)_2.25rem)]" />

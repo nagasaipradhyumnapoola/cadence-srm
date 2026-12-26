@@ -98,14 +98,14 @@ function Exams() {
           <Card>
             <ClassStart initialCode={inviteCode} onDone={finishJoin} />
           </Card>
-          <Sticker word="Class exams" color="violet" className="mx-auto hidden size-72 lg:inline-flex">
-            <ClipboardList className="size-24" strokeWidth={1.5} />
+          <Sticker word="Class exams" color="violet" className="mx-auto hidden size-56 lg:inline-flex">
+            <ClipboardList className="size-18" strokeWidth={1.5} />
           </Sticker>
         </div>
       )}
 
       {status === "ready" && classes.length > 0 && (
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
           <div>
             {upcoming.length === 0 ? (
               <EmptyState
@@ -191,10 +191,10 @@ function ExamList({ exams, today, className, canEdit, onEdit, onDelete }: { exam
         // The next exam leads the page, filled with its subject's colour.
         const next = i === 0 && days >= 0;
         return (
-          <li key={e.id} style={hue(e.subject)} className={cn("flex min-w-0 flex-col rounded-2xl border p-5", next ? "lit md:col-span-2 md:p-7" : days < 0 ? "border-border" : "tint")}>
+          <li key={e.id} style={hue(e.subject)} className={cn("flex min-w-0 flex-col rounded-2xl border p-5", next ? "lit md:col-span-2 md:p-6" : days < 0 ? "border-border" : "tint")}>
             <div className="flex items-start justify-between gap-3">
               <p className={next ? "" : "text-hue"}>
-                <span className={cn("num", next ? "text-7xl sm:text-8xl" : "text-5xl")}>{Math.abs(days)}</span>
+                <span className={cn("num", next ? "text-6xl" : "text-5xl")}>{Math.abs(days)}</span>
                 <span className="ml-2 text-sm">{`${Math.abs(days) === 1 ? "day" : "days"}${days < 0 ? " ago" : ""}`}</span>
               </p>
               {canEdit.has(e.class_id) && (
@@ -208,7 +208,7 @@ function ExamList({ exams, today, className, canEdit, onEdit, onDelete }: { exam
                 </div>
               )}
             </div>
-            <h2 className={cn("mt-4 break-words", next ? "text-2xl sm:text-3xl" : "text-lg")}>{e.subject}</h2>
+            <h2 className={cn("mt-3 break-words", next ? "text-2xl sm:text-3xl" : "text-lg")}>{e.subject}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {[e.exam_name, formatDay(e.exam_date), examTime(e) || "time not set", e.venue, className?.get(e.class_id)].filter(Boolean).join(", ")}
             </p>

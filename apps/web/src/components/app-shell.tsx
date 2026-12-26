@@ -77,8 +77,8 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-40 bg-linear-to-b from-background from-70% to-transparent pb-3 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8 lg:h-20">
+      <header className="sticky top-0 z-40 bg-linear-to-b from-background from-70% to-transparent pb-2 pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
           <Link href="/today" aria-label="Cadence home" className="press flex h-11 shrink-0 items-center gap-2.5 rounded-full">
             <Sun className="size-10" />
             <Wordmark aria-hidden className="h-[1.4rem] md:hidden lg:block" />
@@ -138,7 +138,7 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
         </div>
 
         {area && area.pages.length > 1 && (
-          <nav aria-label={area.label} className="no-scrollbar mx-auto flex max-w-6xl gap-6 overflow-x-auto px-5 sm:gap-8 sm:px-8">
+          <nav aria-label={area.label} className="no-scrollbar mx-auto flex max-w-6xl gap-[clamp(0.9rem,4.4vw,1.5rem)] overflow-x-auto px-5 sm:gap-8 sm:px-8">
             {area.pages.map((p) => {
               const active = isOnPage(pathname, p.href);
               return (
@@ -159,20 +159,20 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
         )}
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl px-5 pt-7 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-12 md:pb-28">
+      <main id="main" className="mx-auto w-full max-w-6xl px-5 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-6 md:pb-16">
         {children}
       </main>
 
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-32 bg-linear-to-t from-background to-transparent md:hidden" />
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-20 bg-linear-to-t from-background to-transparent md:hidden" />
       <div className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-md gap-2 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
-        <nav aria-label="Main" className="flex h-16 min-w-0 flex-1 items-center rounded-full border border-foreground/25 bg-(--page)/90 px-1.5 backdrop-blur-xl">
+        <nav aria-label="Main" className="flex h-14 min-w-0 flex-1 items-center rounded-full border border-foreground/25 bg-(--page)/90 px-1 backdrop-blur-xl">
           {NAV_AREAS.filter((a) => a !== ASK_AREA).map((a) => (
             <Link
               key={a.label}
               href={a.pages[0].href}
               aria-current={a === area ? "page" : undefined}
               className={cn(
-                "press flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] font-medium leading-none",
+                "press flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-medium leading-none",
                 a === area ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground"
               )}
             >
@@ -185,9 +185,9 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
           type="button"
           onClick={() => setPaletteOpen(true)}
           aria-label="Search, add or ask"
-          className="press flex size-16 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-black"
+          className="press flex size-14 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-black"
         >
-          <Sun turning className="size-10" />
+          <Sun turning className="size-9" />
         </button>
       </div>
 

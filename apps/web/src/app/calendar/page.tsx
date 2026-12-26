@@ -218,9 +218,9 @@ function Calendar() {
           ) : (
             <div>
               <div aria-hidden className="grid grid-cols-7 pb-1 text-center text-xs text-muted-foreground">
-                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d} className="py-2">{d}</span>)}
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d} className="py-1.5">{d}</span>)}
               </div>
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+              <div style={{ "--weeks": Math.ceil((blanks + daysIn(month)) / 7) } as React.CSSProperties} className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} />)}
                 {Array.from({ length: daysIn(month) }, (_, i) => {
                   const date = `${month}-${pad(i + 1)}`;
@@ -235,17 +235,17 @@ function Calendar() {
                       aria-label={label}
                       aria-pressed={date === selected}
                       onClick={() => setSelected(date)}
-                      className={cn("flex min-h-17 cursor-pointer flex-col items-center gap-1 rounded-xl border p-1 transition-colors sm:min-h-25 sm:items-stretch sm:p-2", date === selected ? "border-primary bg-(--primary-soft)" : off ? "border-transparent bg-(--accent-soft)" : "border-transparent bg-card hover:bg-muted")}
+                      className={cn("flex min-h-14 cursor-pointer flex-col items-center gap-0.5 rounded-xl border p-1 transition-colors sm:min-h-[clamp(3.5rem,calc((100dvh-21rem)/var(--weeks)),6.5rem)] sm:items-stretch sm:p-2", date === selected ? "border-primary bg-(--primary-soft)" : off ? "border-transparent bg-(--accent-soft)" : "border-transparent bg-card hover:bg-muted")}
                     >
                       <span className="flex items-center justify-between gap-1">
-                        <span className={cn("flex size-7 items-center justify-center rounded-full text-sm tabular-nums", date === today && "bg-primary font-bold text-primary-foreground")}>{i + 1}</span>
+                        <span className={cn("flex size-6 items-center justify-center rounded-full text-sm tabular-nums", date === today && "bg-primary font-bold text-primary-foreground")}>{i + 1}</span>
                         {d?.day_order && <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">D{d.day_order}</span>}
                       </span>
                       <span className="hidden min-w-0 flex flex-col gap-0.5 text-left sm:block">
                         {list.slice(0, 2).map((e) => (
                           <span key={e.id} className="flex items-center gap-1 text-xs"><span className="size-1.5 shrink-0 rounded-full" style={{ background: COLOR[e.kind] }} /><span className="truncate">{e.title}</span></span>
                         ))}
-                        {list.length > 2 ? <span className="text-sm text-muted-foreground">{list.length - 2} more</span> : list.length === 0 && d?.event_title && <span className="line-clamp-2 text-sm text-muted-foreground">{d.event_title}</span>}
+                        {list.length > 2 ? <span className="text-sm text-muted-foreground">{list.length - 2} more</span> : list.length === 0 && d?.event_title && <span className="line-clamp-2 text-xs text-muted-foreground">{d.event_title}</span>}
                       </span>
                       <span className="flex h-2 items-center gap-0.5 sm:hidden">
                         {[...new Set(list.map((e) => e.kind))].map((k) => <span key={k} className="size-1.5 rounded-full" style={{ background: COLOR[k] }} />)}

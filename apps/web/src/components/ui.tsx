@@ -122,7 +122,7 @@ export function EmptyState({ icon, title, description, action }: { icon: React.R
     <Empty>
       <EmptyHeader>
         <EmptyMedia className="relative">
-          <Sticker word="Cadence" className="size-36 [&>svg:last-child]:size-10">
+          <Sticker word="Cadence" className="size-24 [&>svg:last-child]:size-7">
             {icon}
           </Sticker>
         </EmptyMedia>
@@ -148,15 +148,13 @@ export function Title({ text }: { text: string }) {
 export function PageHeader({ title, subtitle, actions, stats }: { title: string; subtitle?: string; actions?: React.ReactNode; stats?: Stat[] }) {
   const long = title.length > 26;
   return (
-    <div className="mb-10 sm:mb-16">
-    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-10 gap-y-4 sm:mb-9">
       <div className="min-w-0">
-        <h1 className={cn("break-words", long ? "text-[2rem] sm:text-6xl" : "text-[clamp(2.625rem,13vw,6rem)]")}><Title text={title} /></h1>
-        {subtitle && <p className="mt-4 max-w-xl text-pretty leading-relaxed sm:text-lg text-muted-foreground">{subtitle}</p>}
+        <h1 className={cn("break-words", long ? "text-[1.75rem] sm:text-4xl" : "text-[clamp(2.25rem,min(11vw,8.5dvh),4.25rem)]")}><Title text={title} /></h1>
+        {subtitle && <p className="mt-2.5 max-w-xl text-pretty leading-relaxed text-muted-foreground">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
-    {stats && stats.length > 0 && <Stats items={stats} className="mt-8 sm:mt-10" />}
+      {stats && stats.length > 0 && <Stats items={stats} className="w-full sm:w-auto sm:min-w-96" />}
     </div>
   );
 }
@@ -180,8 +178,8 @@ export function Section({
 }) {
   return (
     <section className={className}>
-      <div className="mb-4 flex min-h-11 items-center justify-between gap-4">
-        <h2 className="min-w-0 text-[1.75rem] break-words sm:text-4xl">
+      <div className="mb-2 flex min-h-11 items-center justify-between gap-4">
+        <h2 className="min-w-0 text-2xl break-words sm:text-3xl">
           {title}
           {count !== undefined && <span className="ml-2.5 font-sans text-base font-light italic">{count}</span>}
         </h2>

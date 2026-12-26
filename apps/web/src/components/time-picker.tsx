@@ -141,7 +141,7 @@ export function TimePicker({
                       if (window.matchMedia("(max-width: 767px)").matches) timesRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
                     }}
                     className={cn(
-                      "num flex h-12 items-center justify-center rounded-xl transition-colors",
+                      "num flex h-11 items-center justify-center rounded-xl transition-colors",
                       shown === date ? "sunlit text-primary-foreground" : free ? "cursor-pointer bg-(--primary-soft) text-(--primary-ink) hover:bg-accent" : "text-muted-foreground/60"
                     )}
                   >
@@ -166,7 +166,7 @@ export function TimePicker({
         {loading && !failed ? (
           <Skeleton className="mt-4 h-52" />
         ) : times.length > 0 ? (
-          <div className="mt-4 grid max-h-[26rem] grid-cols-2 gap-2 overflow-y-auto pr-1">
+          <div className="mt-4 grid max-h-[21rem] grid-cols-2 gap-2 overflow-y-auto pr-1">
             {times.map((t) => (
               <Button key={t.starts_at} variant="outline" size="lg" className="h-auto min-h-12 flex-col gap-0 px-2 py-2" onClick={() => onPick(t)}>
                 {clockIn(t.starts_at, zone)}

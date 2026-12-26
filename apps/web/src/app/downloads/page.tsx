@@ -36,7 +36,7 @@ export default function DownloadsPage() {
     <div className="relative min-h-dvh overflow-hidden">
       <Sun turning clay className="pointer-events-none absolute -top-44 -right-48 size-96 opacity-90 sm:size-160" />
       <div className="relative mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-        <header className="flex h-20 items-center justify-between">
+        <header className="flex h-16 items-center justify-between">
           <Link href="/" aria-label="Cadence home" className="flex h-11 items-center gap-2">
             <Sun className="size-10" />
             <Wordmark className="h-[1.4rem]" />
@@ -45,17 +45,17 @@ export default function DownloadsPage() {
             <Link href="/today">Open in browser</Link>
           </Button>
         </header>
-        <main id="main" className="pt-14 sm:pt-24">
-          <h1 className="text-6xl sm:text-8xl">Get the <em>app</em></h1>
+        <main id="main" className="pt-8 sm:pt-12">
+          <h1 className="text-5xl sm:text-7xl">Get the <em>app</em></h1>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted-foreground">The same Cadence, with its own icon. On an iPhone, open this site in Safari and choose Add to Home Screen.</p>
-          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
             {APPS.map((app) => {
               const release = releases?.find((r) => r.platform === app.platform);
               return (
-                <Card key={app.platform} style={{ "--hue": app.color } as React.CSSProperties} className="lit flex flex-col justify-between gap-12 p-7 sm:p-10">
+                <Card key={app.platform} style={{ "--hue": app.color } as React.CSSProperties} className="lit flex flex-col justify-between gap-6 p-6 sm:p-7">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <h2 className="text-5xl">{app.name}</h2>
+                      <h2 className="text-4xl">{app.name}</h2>
                       <p className="mt-2 text-muted-foreground">{release ? `Version ${release.version}, ${formatBytes(release.size_bytes)}` : releases ? "Not out yet" : "Checking"}</p>
                     </div>
                     {release && app.platform === "android-apk" && (

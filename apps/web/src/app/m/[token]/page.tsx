@@ -78,7 +78,7 @@ function Manage({ token }: { token: string }) {
   if (!booking)
     return (
       <BookingShell>
-        <h1 className="text-[2.75rem] break-words sm:text-7xl">{state === "missing" ? "No booking here" : "This page did not load"}</h1>
+        <h1 className="text-4xl break-words sm:text-6xl">{state === "missing" ? "No booking here" : "This page did not load"}</h1>
         <p className="mt-4 max-w-md text-lg leading-relaxed text-muted-foreground">
           {state === "missing" ? "Check that you opened the whole link." : "Check your internet, then try again."}
         </p>
@@ -90,7 +90,7 @@ function Manage({ token }: { token: string }) {
   const live = booking.status === "confirmed" || booking.status === "pending";
   return (
     <BookingShell>
-      <h1 className="text-[2.75rem] break-words sm:text-7xl">{live && over ? "This has passed" : (HEAD[booking.status] ?? "Your booking")}</h1>
+      <h1 className="text-4xl break-words sm:text-6xl">{live && over ? "This has passed" : (HEAD[booking.status] ?? "Your booking")}</h1>
       <Card className="mt-10 flex max-w-xl flex-col gap-3 sm:p-7">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl break-words">{booking.title}</h2>

@@ -12,7 +12,7 @@ describe("releases", () => {
   });
 
   it("offers a newer one from the database", () => {
-    expect(newestReleases([{ platform: "windows-exe", version: "9.0.0" }]).map((r) => r.version)).toEqual(["1.2.0", "9.0.0"]);
+    expect(newestReleases([{ platform: "windows-exe", version: "9.0.0" }]).map((r) => r.version)).toEqual([NEWEST[0].version, "9.0.0"]);
   });
 
   it("has a real size and checksum for every file", () => {

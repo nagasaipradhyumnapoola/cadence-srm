@@ -167,7 +167,7 @@ function Today() {
         </p>
       )}
 
-      <div className="flex flex-col gap-14 lg:gap-24">
+      <div className="flex flex-col gap-9 lg:gap-12">
         {data ? <Classes data={data} now={now} today={today} /> : !stale && <Skeleton className="h-80" />}
 
         {pending > 0 && (
@@ -177,7 +177,7 @@ function Today() {
           </Link>
         )}
 
-        <div className={cn("grid grid-cols-1 gap-14 lg:gap-12", soonExams.length > 0 && "lg:grid-cols-2")}>
+        <div className={cn("grid grid-cols-1 gap-9 lg:gap-12", soonExams.length > 0 && "lg:grid-cols-2")}>
           <Tasks tasks={openTasks} today={today} save={tasks.save} />
           {soonExams.length > 0 && (
             <Section title="Exams" href="/exams">
@@ -185,8 +185,8 @@ function Today() {
                 {soonExams.map((e) => {
                   const days = daysBetween(today, e.exam_date);
                   return (
-                    <Link key={e.id} href="/exams" style={hue(e.subject)} className="tint press flex min-h-52 flex-col rounded-2xl border p-5">
-                      <span className="num text-6xl text-hue">{days}</span>
+                    <Link key={e.id} href="/exams" style={hue(e.subject)} className="tint press flex min-h-36 flex-col rounded-2xl border p-4">
+                      <span className="num text-5xl text-hue">{days}</span>
                       <span className="mt-1 text-xs text-muted-foreground">{days === 0 ? "days, it is today" : days === 1 ? "day, tomorrow" : `days, ${formatDay(e.exam_date)}`}</span>
                       <span className="mt-auto line-clamp-2 pt-4 text-sm leading-snug">{e.subject}</span>
                       <span className="mt-1 truncate text-xs text-muted-foreground">{[e.exam_name, examTime(e), e.venue].filter(Boolean).join(", ")}</span>
@@ -266,9 +266,9 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
   const lead = main ?? later?.classes[0];
   const after = main && classes[classes.indexOf(main) + 1];
   return (
-    <section aria-label="Classes" className="flex flex-col gap-8 sm:gap-10">
-      <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-2 lg:gap-14">
-        <DayArc classes={shown} now={now}>
+    <section aria-label="Classes" className="flex flex-col gap-3 sm:gap-5">
+      <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
+        <DayArc classes={shown} now={now} className="max-w-60 sm:max-w-sm">
           <Sun turning clay className="mx-auto size-[56%]" />
         </DayArc>
         <Sheet
@@ -286,10 +286,10 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
           <p className="max-w-[60%] font-light italic">
             {current ? `Ends in ${minutes(ends(current) - now)}` : main ? `Starts in ${minutes(starts(main) - now)}` : classes.length ? "Classes are over" : "No classes today"}
           </p>
-          <h2 className="mt-7 line-clamp-3 text-[2rem] break-words sm:text-5xl">{lead?.course_title ?? "Rest of the day is free"}</h2>
+          <h2 className="mt-4 line-clamp-3 text-[1.75rem] break-words sm:text-4xl">{lead?.course_title ?? "Rest of the day is free"}</h2>
           {lead && (
             <Stats
-              className="mt-7 [&_dd]:text-2xl sm:[&_dd]:text-3xl"
+              className="mt-4 [&_dd]:text-xl sm:[&_dd]:text-2xl"
               items={[
                 { label: "Room", value: lead.room || "None" },
                 { label: "Starts", value: shortTime(lead.starts_at) },
@@ -298,7 +298,7 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
             />
           )}
           {(after || (!main && lead)) && (
-            <p className="mt-7 flex min-h-14 items-center justify-between gap-4 rounded-full border border-foreground/50 px-6 py-2">
+            <p className="mt-5 flex min-h-12 items-center justify-between gap-4 rounded-full border border-foreground/50 px-5 py-1.5 text-sm">
               <span className="line-clamp-2 min-w-0 leading-snug font-semibold">{after ? `Next, ${after.course_title}` : `First class ${laterDay}`}</span>
               <span className="shrink-0 font-light italic">{formatIstTime((after ?? lead!).starts_at)}</span>
             </p>
@@ -326,9 +326,9 @@ function ClassTile({ item, state, progress }: { item: DerivedClassSession; state
     <li
       style={hue(item.course_title)}
       aria-current={state === "now" ? "time" : undefined}
-      className={cn("relative flex min-h-44 flex-col overflow-hidden rounded-2xl border p-5", state === "now" ? "lit" : state === "over" ? "border-border/60 text-muted-foreground" : "tint")}
+      className={cn("relative flex min-h-32 flex-col overflow-hidden rounded-2xl border p-4", state === "now" ? "lit" : state === "over" ? "border-border/60 text-muted-foreground" : "tint")}
     >
-      <span className={cn("num text-2xl", state === "ahead" && "text-hue")}>{shortTime(item.starts_at)}</span>
+      <span className={cn("num text-xl", state === "ahead" && "text-hue")}>{shortTime(item.starts_at)}</span>
       <span className={cn("mt-2 line-clamp-3 text-sm leading-snug", state === "now" && "font-bold")}>{item.course_title}</span>
       <span className="mt-auto flex items-center gap-1 pt-3 text-xs text-muted-foreground">
         {item.room ? (

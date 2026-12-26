@@ -78,15 +78,15 @@ export default function LandingPage() {
 
       <main>
         <section className="relative overflow-hidden pt-20">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 px-5 sm:px-8 lg:min-h-[calc(100svh-5rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto] lg:gap-x-12">
-            <div aria-hidden className="relative h-[19rem] sm:h-[30rem] lg:order-2 lg:h-auto">
-              <Sun turning clay className="absolute top-1/2 left-1/2 size-[21rem] -translate-1/2 sm:size-[32rem] lg:left-0 lg:size-[46rem] lg:translate-x-0 lg:-translate-y-1/2" />
+          <div className="mx-auto grid max-w-7xl grid-cols-1 px-5 sm:px-8 lg:min-h-[calc(100svh-8.5rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto] lg:gap-x-12">
+            <div aria-hidden className="relative h-[17rem] sm:h-[26rem] lg:order-2 lg:h-auto">
+              <Sun turning clay className="absolute top-1/2 left-1/2 size-[19rem] -translate-1/2 sm:size-[28rem] lg:left-0 lg:size-[min(46rem,105svh)] lg:translate-x-0 lg:-translate-y-1/2" />
               <Sticker word="Day order" color="violet" className="absolute right-0 bottom-0 hidden lg:inline-flex lg:size-40">
                 <span className="num text-5xl">{live?.day_order ?? <CalendarDays className="size-12" />}</span>
               </Sticker>
             </div>
-            <div className="relative self-center pt-6 lg:py-16">
-              <h1 className="text-[clamp(3.25rem,15.5vw,8.25rem)] leading-[0.92] lg:text-[clamp(5rem,9vw,8.5rem)]">
+            <div className="relative self-center pt-4 lg:py-6">
+              <h1 className="text-[clamp(3.25rem,15.5vw,8.25rem)] leading-[0.92] lg:text-[clamp(4rem,min(9vw,17svh),8.5rem)]">
                 Your day at <em>SRM,</em> in order
               </h1>
               <p className="mt-6 max-w-md text-lg leading-relaxed text-pretty text-muted-foreground">
@@ -106,7 +106,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="mx-auto flex max-w-sm items-end justify-between px-5 pt-12 pb-24 lg:hidden">
+          <div className="mx-auto flex max-w-sm items-end justify-between px-5 pt-8 pb-20 lg:hidden">
             <Sticker word="Study" color="green">
               <BookOpen className="size-11" />
             </Sticker>
@@ -115,7 +115,7 @@ export default function LandingPage() {
               <span className="num text-5xl">{live?.day_order ?? <CalendarDays className="size-11" />}</span>
             </Sticker>
           </div>
-          <div className="hidden h-24 lg:block" />
+          <div className="hidden h-14 lg:block" />
           <a href="#more" aria-label="See what it does" className="absolute bottom-0 left-1/2 flex h-14 w-56 -translate-x-1/2 items-end justify-center text-black">
             <svg aria-hidden viewBox="0 0 224 56" className="absolute inset-0 size-full">
               <path fill="#fff" d="M0 56C48 56 58 6 112 6s64 50 112 50z" />
@@ -125,7 +125,7 @@ export default function LandingPage() {
         </section>
 
         <div id="more" className="sheet scroll-mt-0 rounded-b-[2.5rem] sm:rounded-b-[4rem]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-24 px-5 py-20 sm:gap-36 sm:px-8 sm:py-36">
+        <div className="mx-auto flex max-w-7xl flex-col gap-16 px-5 py-14 sm:gap-24 sm:px-8 sm:py-24">
           <Feature title={<>See the <em>whole</em> day at once</>} text="Each class sits where the sun will be when it starts. Cadence knows the day order, your batch and your room.">
             <div className="night rounded-3xl bg-background px-4 pt-10 pb-12 text-foreground sm:px-10 sm:pt-14 sm:pb-16">
             <DayArc classes={EXAMPLE_DAY} now={EXAMPLE_NOW}>
@@ -158,7 +158,7 @@ export default function LandingPage() {
         </div>
 
         {library && (
-          <section aria-label="Subjects in the library" className="py-16 sm:py-24">
+          <section aria-label="Subjects in the library" className="py-12 sm:py-16">
             <Marquee pauseOnHover repeat={2} className="[--duration:90s] [--gap:3rem]">
               {library.subjects.filter((s) => s.name.length < 34).slice(0, 24).map((s) => (
                 <Link key={s.slug} href={`/study?subject=${s.slug}`} style={hue(s.name)} className="flex min-h-11 items-center font-display text-4xl font-bold tracking-tight whitespace-nowrap text-hue sm:text-6xl">
@@ -191,7 +191,7 @@ function Feature({ title, text, flip = false, children }: { title: React.ReactNo
   return (
     <section className="grid grid-cols-1 items-center gap-10 md:grid-cols-2 md:gap-16">
       <div className={cn(flip && "md:order-2")}>
-        <h2 className="text-[2.5rem] sm:text-6xl">{title}</h2>
+        <h2 className="text-4xl sm:text-5xl">{title}</h2>
         <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">{text}</p>
       </div>
       <div>{children}</div>

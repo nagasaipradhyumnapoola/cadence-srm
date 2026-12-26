@@ -70,16 +70,16 @@ function Focus() {
   return (
     <>
       <PageHeader title="Focus" subtitle="The sun goes down as your time runs out." />
-      <div className="grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
+      <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
         <div className="flex flex-col items-center">
           {/* The sun stands on the horizon at the start and is gone below it at the end. */}
-          <div aria-hidden className="relative h-44 w-full max-w-lg overflow-hidden border-b-2 border-foreground/25 sm:h-72">
+          <div aria-hidden className="relative h-[clamp(7rem,23dvh,17rem)] w-full max-w-lg overflow-hidden border-b-2 border-foreground/25">
             <div className="absolute inset-x-0 bottom-0 flex justify-center transition-transform duration-1000 ease-linear" style={{ transform: `translateY(${(1 - left / total) * 100}%)` }}>
-              <Sun clay turning={Boolean(state?.endsAt)} className="size-42 sm:size-68" />
+              <Sun clay turning={Boolean(state?.endsAt)} className="size-[clamp(6.5rem,21dvh,16rem)]" />
             </div>
           </div>
-          <div className="mt-5 text-center">
-            <span role="timer" className="num text-7xl sm:text-[8.5rem]">{clock(left)}</span>
+          <div className="mt-3 text-center">
+            <span role="timer" className="num text-[clamp(3.5rem,min(23vw,14dvh),8rem)]">{clock(left)}</span>
             {state && <p className="mt-3 text-muted-foreground">{state.endsAt ? state.label || "Focus" : "Paused"}</p>}
           </div>
           {state ? (
@@ -97,7 +97,7 @@ function Focus() {
                 e.preventDefault();
                 setFocus({ id: crypto.randomUUID(), label: label.trim(), minutes: length, endsAt: Date.now() + total, leftMs: total });
               }}
-              className="mt-6 flex w-full max-w-md flex-col gap-4"
+              className="mt-4 flex w-full max-w-md flex-col gap-3"
             >
               <Chips
                 label="Minutes"
@@ -106,9 +106,11 @@ function Focus() {
                 onChange={(v) => setLength(Number(v))}
                 options={LENGTHS.map((n) => ({ value: String(n), label: <span aria-label={`${n} minutes`}>{n}</span> }))}
               />
-              <Input list="focus-labels" aria-label="What are you studying?" placeholder="What are you studying?" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} />
-              <datalist id="focus-labels">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
-              <Button type="submit" size="lg" className="w-full"><Play className="size-4" /> Start</Button>
+              <div className="flex gap-2">
+                <Input list="focus-labels" aria-label="What are you studying?" placeholder="What are you studying?" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} />
+                <datalist id="focus-labels">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
+                <Button type="submit" size="lg" className="h-12"><Play className="size-4" /> Start</Button>
+              </div>
             </form>
           )}
         </div>

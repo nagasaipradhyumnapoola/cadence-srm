@@ -142,11 +142,14 @@ function Booking({ handle, slug }: { handle: string; slug: string }) {
       <Link href={`/u/${handle}`} className="-ml-1 inline-flex h-11 items-center gap-2 px-1 text-muted-foreground hover:text-foreground">
         <ArrowLeft aria-hidden className="size-4" /> {page?.profile.full_name || handle}
       </Link>
-      <h1 className="mt-3 text-[2.75rem] break-words sm:text-7xl">{type?.title ?? "Pick a time"}</h1>
-      {type?.description && <p className="mt-4 max-w-xl text-lg leading-relaxed">{type.description}</p>}
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+        <div className="min-w-0">
+          <h1 className="mt-1 text-4xl break-words sm:text-5xl">{type?.title ?? "Pick a time"}</h1>
+          {type?.description && <p className="mt-2 max-w-xl leading-relaxed">{type.description}</p>}
+        </div>
       {type && (
         <Stats
-          className="mt-8 max-w-3xl [&_dd]:text-xl sm:[&_dd]:text-3xl"
+          className="w-full lg:w-auto lg:min-w-md lg:max-w-xl [&_dd]:text-lg sm:[&_dd]:text-xl"
           items={[
             { label: "Length", value: type.duration_minutes, unit: "min" },
             ...(type.location_value ? [{ label: "Where", value: type.location_value }] : []),
@@ -154,11 +157,12 @@ function Booking({ handle, slug }: { handle: string; slug: string }) {
           ]}
         />
       )}
+      </div>
 
       {!type ? (
         <Skeleton className="mt-12 h-80" />
       ) : !time ? (
-        <div className="mt-12">
+        <div className="mt-6">
           <TimePicker handle={handle} slug={slug} token={token || undefined} zone={zone} onZone={setZone} onPick={setTime} />
         </div>
       ) : (

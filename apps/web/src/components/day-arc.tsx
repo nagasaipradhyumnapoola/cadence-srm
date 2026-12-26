@@ -4,7 +4,7 @@ import React from "react";
 import type { DerivedClassSession } from "@cadence/shared";
 import { Sun } from "@/components/brand";
 import { hueFor } from "@/lib/hue";
-import { formatIstTime } from "@/lib/utils";
+import { cn, formatIstTime } from "@/lib/utils";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -22,7 +22,7 @@ const at = (share: number, radius: number) => {
  * The day as the path of the sun. Each tick is ten minutes, coloured by the class held then, and the sun stands
  * at the time it is now.
  */
-export function DayArc({ classes, now, children }: { classes: DerivedClassSession[]; now: number; children: React.ReactNode }) {
+export function DayArc({ classes, now, className, children }: { classes: DerivedClassSession[]; now: number; className?: string; children: React.ReactNode }) {
   const spans = classes.map((c) => ({ from: Date.parse(c.starts_at), to: Date.parse(c.ends_at), color: hueFor(c.course_title) }));
   const start = Math.floor(Math.min(...spans.map((s) => s.from)) / HOUR) * HOUR - HOUR / 2;
   const end = Math.ceil(Math.max(...spans.map((s) => s.to)) / HOUR) * HOUR + HOUR / 2;
@@ -31,7 +31,7 @@ export function DayArc({ classes, now, children }: { classes: DerivedClassSessio
   const ticks = Math.round((end - start) / STEP);
 
   return (
-    <div className="relative mx-auto w-full max-w-md">
+    <div className={cn("relative mx-auto w-full max-w-md", className)}>
       <svg viewBox="0 0 400 222" className="w-full" role="img" aria-label={`Classes from ${formatIstTime(classes[0].starts_at)} to ${formatIstTime(classes[classes.length - 1].ends_at)}`}>
         {Array.from({ length: ticks + 1 }, (_, i) => {
           const time = start + i * STEP;

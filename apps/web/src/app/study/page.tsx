@@ -131,7 +131,7 @@ function Browse({ initialQuery }: { initialQuery: string }) {
   }, [supabase, user]);
 
   return (
-    <div className="flex flex-col gap-14 sm:gap-20">
+    <div className="flex flex-col gap-9 sm:gap-12">
       <div>
         <PageHeader
           title="Study library"
@@ -537,7 +537,7 @@ function shortName(name: string, short?: string | null): string {
 
 function SubjectCard({ href, name, short, detail, tag }: { href: string; name: string; short?: string | null; detail?: string; tag?: string }) {
   return (
-    <Link href={href} style={hue(name)} className="tint press flex min-h-44 flex-col rounded-2xl border p-4 hover:border-hue/60 sm:p-5">
+    <Link href={href} style={hue(name)} className="tint press flex min-h-32 flex-col rounded-2xl border p-4 hover:border-hue/60">
       <span aria-hidden className="truncate font-display text-2xl leading-tight font-bold tracking-tight text-hue sm:text-3xl">
         {shortName(name, short)}
       </span>

@@ -78,7 +78,7 @@ function Vote({ token }: { token: string }) {
   if (!poll)
     return (
       <BookingShell>
-        <h1 className="text-[2.75rem] break-words sm:text-7xl">{state === "missing" ? "No poll here" : "This page did not load"}</h1>
+        <h1 className="text-4xl break-words sm:text-6xl">{state === "missing" ? "No poll here" : "This page did not load"}</h1>
         <p className="mt-4 text-lg text-muted-foreground">{state === "missing" ? "It may have been removed. Ask for a new link." : "Check your internet, then try again."}</p>
       </BookingShell>
     );
@@ -86,7 +86,7 @@ function Vote({ token }: { token: string }) {
   return (
     <BookingShell>
       <p className="text-lg text-muted-foreground">{poll.host_name} asks when you are free</p>
-      <h1 className="mt-2 text-[2.75rem] break-words sm:text-7xl">{poll.title}</h1>
+      <h1 className="mt-2 text-4xl break-words sm:text-6xl">{poll.title}</h1>
       <p className="mt-3 text-muted-foreground">{[`${poll.duration_minutes} minutes`, poll.location].filter(Boolean).join(", ")}</p>
 
       {poll.chosen_at ? (

@@ -12,7 +12,7 @@ import { useApp } from "@/components/providers";
 import { Button, Modal, PageHeader, Skeleton } from "@/components/ui";
 import { paletteHue } from "@/lib/hue";
 import { createClient } from "@/lib/supabase/client";
-import { formatIstDateTime } from "@/lib/utils";
+import { cn, formatIstDateTime } from "@/lib/utils";
 
 interface Source {
   title: string;
@@ -171,7 +171,7 @@ function Assistant() {
   const lastQuestion = messages.findLast((m) => m.role === "user")?.content;
 
   return (
-    <div className="flex min-h-[calc(100dvh-13rem)] w-full max-w-4xl flex-col md:min-h-[calc(100dvh-9rem)]">
+    <div className="flex min-h-[calc(100dvh-12.5rem)] mx-auto w-full max-w-4xl flex-col md:min-h-[calc(100dvh-10rem)]">
       <PageHeader
         title="Ask"
         subtitle={messages.length ? undefined : "Answers from your timetable, the SRM calendar, the library and the web."}
@@ -195,7 +195,7 @@ function Assistant() {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {SUGGESTIONS.map((s, i) => (
             <li key={s}>
-              <button type="button" style={paletteHue(i)} onClick={() => void ask(s, null)} className="press tint flex h-full min-h-36 w-full cursor-pointer flex-col justify-end rounded-2xl p-5 text-left text-lg leading-snug font-semibold hover:brightness-115">
+              <button type="button" style={paletteHue(i)} onClick={() => void ask(s, null)} className="press tint flex h-full min-h-20 w-full cursor-pointer flex-col justify-end rounded-2xl p-4 text-left leading-snug font-semibold hover:brightness-115">
                 {s}
               </button>
             </li>
@@ -235,14 +235,14 @@ function Assistant() {
           )}
         </div>
       )}
-      <div ref={endRef} className="h-28 shrink-0 scroll-mb-40" />
+      <div ref={endRef} className={cn("shrink-0 scroll-mb-40", messages.length ? "h-28" : "h-6")} />
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void ask(input, threadId);
         }}
-        className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mt-auto flex items-end gap-2 rounded-[1.75rem] border border-transparent bg-muted p-1.5 focus-within:border-primary md:bottom-5"
+        className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mt-auto flex items-end gap-2 rounded-[1.75rem] border border-transparent bg-muted p-1.5 focus-within:border-primary md:bottom-5"
       >
         <textarea
           ref={inputRef}

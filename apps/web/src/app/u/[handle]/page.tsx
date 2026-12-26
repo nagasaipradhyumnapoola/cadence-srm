@@ -77,18 +77,18 @@ export default function PublicProfileBookingPage({
 
   return (
     <BookingShell>
-      <h1 className="text-5xl break-words sm:text-8xl"><Title text={profile.full_name || profile.handle} /></h1>
+      <h1 className="text-4xl break-words sm:text-6xl"><Title text={profile.full_name || profile.handle} /></h1>
       <p className="mt-4 text-lg text-muted-foreground">{[profile.program, profile.department, profile.campus].filter(Boolean).join(", ")}</p>
       {profile.bio && <p className="mt-4 max-w-xl text-lg leading-relaxed">{profile.bio}</p>}
 
-      <h2 className="mt-16 text-3xl">{eventTypes.length ? "Pick what you need" : "Nothing to book right now"}</h2>
+      <h2 className="mt-9 text-2xl">{eventTypes.length ? "Pick what you need" : "Nothing to book right now"}</h2>
       {eventTypes.length === 0 && <p className="mt-2 text-muted-foreground">Ask them to open a meeting time, then come back to this page.</p>}
       <div className="mt-4 grid gap-4">
         {eventTypes.map((et) => (
           <Link key={et.id} href={`/u/${profile.handle}/${et.slug}`} className="press block rounded-2xl">
-            <Card style={typeHue(et)} className="lit flex items-center justify-between gap-5 p-7 sm:p-10">
+            <Card style={typeHue(et)} className="lit flex items-center justify-between gap-5 p-5 sm:p-7">
               <div className="min-w-0">
-                <h3 className="text-3xl break-words sm:text-5xl">{et.title}</h3>
+                <h3 className="text-2xl break-words sm:text-4xl">{et.title}</h3>
                 {et.description && <p className="mt-2 leading-relaxed">{et.description}</p>}
                 <p className="mt-3 text-sm text-muted-foreground">
                   {[`${et.duration_minutes} minutes`, et.location_value, et.kind === "group" ? `${et.max_attendees} seats` : null].filter(Boolean).join(", ")}
