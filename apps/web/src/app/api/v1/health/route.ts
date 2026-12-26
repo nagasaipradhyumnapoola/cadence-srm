@@ -1,3 +1,4 @@
+import { emailIsOn } from "@/lib/email";
 import { NextResponse } from "next/server";
 import { getVerifiedCalendarStats, getCalendarDay, getTodayIsoIST } from "@cadence/shared";
 import { createAnonSupabase } from "@/lib/supabase/server";
@@ -32,6 +33,7 @@ export async function GET() {
       error: calCount.error?.message ?? null,
     },
     llm,
+    email: { on: emailIsOn() },
     pyq_api: pyq,
     verified_dataset: getVerifiedCalendarStats(),
   });

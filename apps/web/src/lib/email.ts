@@ -1,7 +1,13 @@
+import nodemailer from "nodemailer";
 import { googleCalendarUrl } from "@/lib/ics";
 
+/** An app password is shown by Google in groups of four. The spaces are not part of it. */
+const gmail = () => ({ user: process.env.GMAIL_ADDRESS?.trim() ?? "", pass: process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "") ?? "" });
+const gmailIsOn = () => Boolean(gmail().user && gmail().pass);
+const resendIsOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+
 /** Email is optional: without a sender set up, bookings still work and the guest keeps their link. */
-export const emailIsOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+export const emailIsOn = () => gmailIsOn() || resendIsOn();
 
 export interface BookingMail {
   to: string;
@@ -57,20 +63,47 @@ export function bookingMailText(mail: BookingMail): { subject: string; text: str
   };
 }
 
+async function sendWithResend(to: string, message: { subject: string; text: string }) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], ...message }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Resend answered ${res.status}`);
+}
+
+async function sendWithGmail(to: string, message: { subject: string; text: string }) {
+  const { user, pass } = gmail();
+  const host = process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = Number(process.env.SMTP_PORT) || 465;
+  const transport = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    // The password never travels in the open, except to a test server on this computer.
+    requireTLS: port !== 465 && host !== "127.0.0.1",
+    auth: { user, pass },
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 8000,
+  });
+  try {
+    await transport.sendMail({ from: { name: "Cadence", address: user }, to: { name: "", address: to }, ...message });
+  } finally {
+    transport.close();
+  }
+}
+
 /** Returns whether it was sent. A failed email never undoes a booking. */
 export async function sendBookingMail(mail: BookingMail): Promise<boolean> {
   if (!emailIsOn() || !mail.to) return false;
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [mail.to], ...bookingMailText(mail) }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) console.error("booking email", res.status);
-    return res.ok;
+    await (resendIsOn() ? sendWithResend : sendWithGmail)(mail.to, bookingMailText(mail));
+    return true;
   } catch (err) {
-    console.error("booking email", err);
+    // The full error can repeat the guest's address, which has no place in the logs.
+    console.error("booking email failed", (err as { code?: string }).code ?? (err as Error).name);
     return false;
   }
 }
