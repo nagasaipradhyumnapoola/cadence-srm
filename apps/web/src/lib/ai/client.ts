@@ -32,15 +32,43 @@ export interface LlmConfig {
   model: string;
   fallbackModel: string;
   isLocalOnly: boolean;
+  /** Sent with every request to this provider. */
+  extra?: Record<string, unknown>;
+}
+
+/** Online providers that need nothing but a key. Reasoning is kept short so an answer fits in the time a page waits. */
+const PROVIDERS = {
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash", fallbackModel: "gemini-3.5-flash-lite", extra: { reasoning_effort: "low" } },
+  groq: { baseUrl: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b", fallbackModel: "openai/gpt-oss-20b", extra: { reasoning_effort: "low" } },
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "openrouter/free", fallbackModel: "openrouter/free", extra: undefined },
+} as const;
+
+/** Which provider a key belongs to, by the way it starts. */
+function providerOf(key: string): keyof typeof PROVIDERS | null {
+  if (key.startsWith("gsk_")) return "groq";
+  if (key.startsWith("sk-or-")) return "openrouter";
+  if (key.startsWith("AIza") || key.startsWith("AQ.")) return "gemini";
+  return null;
 }
 
 export function getLlmConfig(): LlmConfig {
-  const baseUrl = (process.env.LLM_BASE_URL || "http://127.0.0.1:31415/v1").replace(/\/+$/, "");
-  const apiKey = process.env.LLM_API_KEY || "";
-  const model = process.env.LLM_MODEL || "auto";
-  const fallbackModel = process.env.LLM_FALLBACK_MODEL || "agnes-3.0-flash";
-  const isLocalOnly = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(baseUrl);
-  return { baseUrl, apiKey, model, fallbackModel, isLocalOnly };
+  const read = (name: string) => process.env[name]?.trim() || "";
+  const baseUrl = (read("LLM_BASE_URL") || "http://127.0.0.1:31415/v1").replace(/\/+$/, "");
+  const isLocalOnly = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(baseUrl);
+
+  // An address on someone's own PC means nothing to the hosted site, so there a provider key wins over it.
+  if (!read("LLM_BASE_URL") || (isLocalOnly && process.env.VERCEL)) {
+    const general = read("LLM_API_KEY");
+    const keys: Array<[keyof typeof PROVIDERS | null, string]> = [
+      ["gemini", read("GEMINI_API_KEY")],
+      ["groq", read("GROQ_API_KEY")],
+      ["openrouter", read("OPENROUTER_API_KEY")],
+      [providerOf(general), general],
+    ];
+    const found = keys.find(([name, key]) => name && key);
+    if (found) return { ...PROVIDERS[found[0]!], apiKey: found[1], isLocalOnly: false };
+  }
+  return { baseUrl, apiKey: read("LLM_API_KEY"), model: read("LLM_MODEL") || "auto", fallbackModel: read("LLM_FALLBACK_MODEL") || "agnes-3.0-flash", isLocalOnly };
 }
 
 export async function probeLlmHealth(): Promise<{
@@ -56,7 +84,7 @@ export async function probeLlmHealth(): Promise<{
       reachable: false,
       baseUrl: cfg.baseUrl,
       isLocalOnly: cfg.isLocalOnly,
-      note: "LLM_API_KEY not set in server environment",
+      note: "No AI key set. Add GEMINI_API_KEY, GROQ_API_KEY or OPENROUTER_API_KEY.",
     };
   }
   try {
@@ -119,7 +147,7 @@ export async function callLlmWithTools(params: {
   const cfg = getLlmConfig();
   const toolTrace: Array<{ name: string; args: Record<string, unknown>; resultPreview: string }> = [];
   if (!cfg.apiKey) {
-    return { ok: false, offline: true, content: "", tokensUsed: 0, toolTrace, error: "LLM_API_KEY missing" };
+    return { ok: false, offline: true, content: "", tokensUsed: 0, toolTrace, error: "No AI key set" };
   }
 
   const history: ChatMessage[] = [...params.messages];
@@ -143,8 +171,10 @@ export async function callLlmWithTools(params: {
         body: JSON.stringify({
           model: useModel,
           messages: history,
-          max_tokens: params.maxTokens ?? 700,
+          // Models that think first count those words too.
+          max_tokens: (params.maxTokens ?? 700) + (cfg.extra ? 1500 : 0),
           temperature: params.temperature ?? 0.2,
+          ...cfg.extra,
           ...(withTools ? { tools: params.tools, tool_choice: "auto" } : {}),
         }),
         signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remaining)),
@@ -185,8 +215,8 @@ export async function callLlmWithTools(params: {
       return { ok: content.length > 0, content, model, tokensUsed, toolTrace, ...(content ? {} : { error: "Empty LLM response" }) };
     }
 
-    // Keep the message as sent: some models need their thought_signature back.
-    history.push(msg);
+    // Tool calls go back exactly as they came: some models need their thought signature. Other extras are refused by some.
+    history.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
     const results = await Promise.all(
       msg.tool_calls.map(async (call) => {
         let args: Record<string, unknown> = {};
