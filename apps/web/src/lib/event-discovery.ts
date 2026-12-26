@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getTodayIsoIST } from "@cadence/shared";
 import { callLlmWithTools } from "@/lib/ai/client";
+import { daysOnly, freshEvents, withFresh } from "@/lib/event-finder";
 
 export interface AgentStep {
   label: string;
@@ -8,7 +10,7 @@ export interface AgentStep {
   ms: number;
 }
 
-/** Checks which event sources are reachable and summarises the verified events already stored. */
+/** Searches the web for new events, checks which sources answer, and sums up what is coming. */
 export async function runEventDiscovery(params: {
   reader: SupabaseClient;
   writer: SupabaseClient | null;
@@ -25,6 +27,7 @@ export async function runEventDiscovery(params: {
     .limit(12);
   if (sourcesError) throw new Error(sourcesError.message);
 
+  const looking = freshEvents(getTodayIsoIST());
   const checks = await Promise.all(
     (sources ?? []).slice(0, 6).map(async (src) => {
       const start = Date.now();
@@ -49,15 +52,23 @@ export async function runEventDiscovery(params: {
     ms: Date.now() - t0,
   });
 
-  const { data: events, error: eventsError } = await reader
+  const found = await looking;
+  steps.push({
+    label: "Search the web",
+    status: found.length ? "done" : "warn",
+    detail: found.length ? `${found.length} events found and checked against their pages.` : "The search is not answering right now.",
+    ms: Date.now() - t0,
+  });
+
+  const { data: stored, error: eventsError } = await reader
     .from("discovered_events")
-    .select("id,title,organizer,scope,category,starts_at,registration_deadline,status")
+    .select("id,title,organizer,scope,category,starts_at,registration_deadline,status,source_url")
     .eq("verified", true)
     .order("starts_at", { ascending: true });
   if (eventsError) throw new Error(eventsError.message);
 
   const now = Date.now();
-  const all = events ?? [];
+  const all = withFresh(stored ?? [], found);
   const upcoming = all.filter((e) => !e.starts_at || Date.parse(e.starts_at) >= now);
   steps.push({
     label: "Sort events",
@@ -74,7 +85,7 @@ export async function runEventDiscovery(params: {
         content:
           "Summarize these upcoming events for SRMIST KTR B.Tech students in 2 short sentences, naming the 2 nearest. Use only the data given. Never invent dates.",
       },
-      { role: "user", content: JSON.stringify(upcoming.slice(0, 8)) },
+      { role: "user", content: JSON.stringify(daysOnly(upcoming.slice(0, 8))) },
     ],
     maxTokens: 180,
   });

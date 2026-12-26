@@ -59,7 +59,13 @@ function plain(value: unknown, max: number): string {
     .slice(0, max);
 }
 
-function toResults(rows: Array<{ title?: unknown; url?: unknown; snippet?: unknown; published?: unknown }>): WebResult[] {
+interface SearchSize {
+  results: number;
+  chars: number;
+}
+const USUAL: SearchSize = { results: 6, chars: 700 };
+
+function toResults(rows: Array<{ title?: unknown; url?: unknown; snippet?: unknown; published?: unknown }>, size: SearchSize): WebResult[] {
   const seen = new Set<string>();
   const results: WebResult[] = [];
   for (const row of rows) {
@@ -69,11 +75,11 @@ function toResults(rows: Array<{ title?: unknown; url?: unknown; snippet?: unkno
     results.push({
       title: plain(row.title, 160) || new URL(url).hostname,
       url,
-      snippet: plain(row.snippet, 700),
+      snippet: plain(row.snippet, size.chars),
       published: row.published ? plain(row.published, 40) : null,
     });
   }
-  return results.slice(0, 6);
+  return results.slice(0, size.results);
 }
 
 async function getJson(url: string, init?: RequestInit): Promise<unknown> {
@@ -82,7 +88,7 @@ async function getJson(url: string, init?: RequestInit): Promise<unknown> {
   return res.json();
 }
 
-async function tavily(query: string): Promise<WebResult[]> {
+async function tavily(query: string, size: SearchSize): Promise<WebResult[]> {
   const data = (await getJson("https://api.tavily.com/search", {
     method: "POST",
     headers: {
@@ -91,30 +97,30 @@ async function tavily(query: string): Promise<WebResult[]> {
         ? { Authorization: `Bearer ${process.env.TAVILY_API_KEY}` }
         : { "X-Tavily-Access-Mode": "keyless" }),
     },
-    body: JSON.stringify({ query, max_results: 6, search_depth: "basic" }),
+    body: JSON.stringify({ query, max_results: size.results, search_depth: "basic" }),
   })) as { results?: Array<{ title: string; url: string; content: string; published_date?: string }> };
-  return toResults((data.results ?? []).map((r) => ({ ...r, snippet: r.content, published: r.published_date })));
+  return toResults((data.results ?? []).map((r) => ({ ...r, snippet: r.content, published: r.published_date })), size);
 }
 
-async function brave(query: string): Promise<WebResult[]> {
-  const qs = new URLSearchParams({ q: query, count: "6", country: "IN" });
+async function brave(query: string, size: SearchSize): Promise<WebResult[]> {
+  const qs = new URLSearchParams({ q: query, count: String(size.results), country: "IN" });
   const data = (await getJson(`https://api.search.brave.com/res/v1/web/search?${qs}`, {
     headers: { Accept: "application/json", "X-Subscription-Token": process.env.BRAVE_SEARCH_API_KEY ?? "" },
   })) as { web?: { results?: Array<{ title: string; url: string; description: string; age?: string }> } };
-  return toResults((data.web?.results ?? []).map((r) => ({ ...r, snippet: r.description, published: r.age })));
+  return toResults((data.web?.results ?? []).map((r) => ({ ...r, snippet: r.description, published: r.age })), size);
 }
 
-export async function searchWeb(rawQuery: string): Promise<WebSearchOutcome> {
+export async function searchWeb(rawQuery: string, size: SearchSize = USUAL): Promise<WebSearchOutcome> {
   const provider = webSearchProvider();
   const query = cleanQuery(rawQuery);
   if (query.length < 3) return { provider, results: [], error: "The search needs a few words." };
 
-  const key = `${provider}|${query.toLowerCase()}`;
+  const key = `${provider}|${size.results}|${size.chars}|${query.toLowerCase()}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.outcome;
 
   try {
-    const outcome = { provider, results: await { tavily, brave }[provider](query) };
+    const outcome = { provider, results: await { tavily, brave }[provider](query, size) };
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
     cache.set(key, { at: Date.now(), outcome });
     return outcome;

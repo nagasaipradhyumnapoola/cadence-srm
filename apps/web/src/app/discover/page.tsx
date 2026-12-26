@@ -24,8 +24,14 @@ interface EventRow {
   fee: string | null;
   source_url: string;
   summary: string | null;
-  status: string;
+  status?: string;
+  /** Found on the web: only the day is known, and it cannot be saved. */
+  date_only?: boolean;
+  own_page?: boolean;
 }
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+const eventDays = (evt: EventRow) => [...new Set([evt.starts_at, evt.ends_at].filter((d): d is string => Boolean(d)).map(day))].join(" to ");
 
 export default function DiscoverPage() {
   const { user, toast } = useApp();
@@ -37,6 +43,7 @@ export default function DiscoverPage() {
   const [loading, setLoading] = useState(true);
   const [agentBusy, setAgentBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [onlySaved, setOnlySaved] = useState(false);
   const uid = user?.id;
 
@@ -45,18 +52,26 @@ export default function DiscoverPage() {
       const qs = new URLSearchParams();
       if (scope !== "all") qs.set("scope", scope);
       if (q.trim()) qs.set("q", q.trim());
-      try {
+      const get = async () => {
         const res = await fetch(`/api/v1/agents/event-discovery?${qs}`, { signal });
         if (!res.ok) throw new Error();
         const json = await res.json();
+        if (!signal?.aborted) setEvents(json.events ?? []);
+      };
+      try {
+        await get();
         if (signal?.aborted) return;
-        setEvents(json.events ?? []);
         setFailed(false);
       } catch {
         if (signal?.aborted) return;
         setFailed(true);
       }
       setLoading(false);
+      // The web search can take some seconds, so the known events show first.
+      qs.set("fresh", "1");
+      setSearching(true);
+      await get().catch(() => {});
+      if (!signal?.aborted) setSearching(false);
     },
     [scope, q]
   );
@@ -128,7 +143,7 @@ export default function DiscoverPage() {
     const { error } = await supabase.from("personal_events").insert({
       user_id: user.id,
       title: evt.title,
-      description: evt.summary,
+      description: [evt.summary, evt.date_only && `The start time was not given. Check ${evt.source_url}`].filter(Boolean).join("\n") || null,
       category: "saved_event",
       starts_at: evt.starts_at,
       ends_at: endIso,
@@ -177,6 +192,8 @@ export default function DiscoverPage() {
         </div>
       </div>
 
+      <p role="status" className="-mt-3 mb-4 min-h-5 text-sm text-muted-foreground">{!loading && searching ? "Looking for new events on the web" : ""}</p>
+
       {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Skeleton className="h-44" />
@@ -198,15 +215,17 @@ export default function DiscoverPage() {
                       <Badge variant={evt.scope === "internal" ? "secondary" : "warning"}>{evt.scope === "internal" ? "SRM KTR" : "Chennai"}</Badge>
                       <Badge variant="outline">{evt.category}</Badge>
                     </div>
-                    <Button variant="ghost" size="icon" className="-mr-2 -mt-2" aria-pressed={isSaved} aria-label={isSaved ? `Remove ${evt.title} from saved` : `Save ${evt.title}`} onClick={() => void toggleSave(evt)}>
-                      <Bookmark className={cn("size-5", isSaved && "fill-current text-primary")} />
-                    </Button>
+                    {!evt.date_only && (
+                      <Button variant="ghost" size="icon" className="-mr-2 -mt-2" aria-pressed={isSaved} aria-label={isSaved ? `Remove ${evt.title} from saved` : `Save ${evt.title}`} onClick={() => void toggleSave(evt)}>
+                        <Bookmark className={cn("size-5", isSaved && "fill-current text-primary")} />
+                      </Button>
+                    )}
                   </div>
                   <h2 className="mt-2 text-2xl break-words">{evt.title}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">{evt.organizer}</p>
                   {evt.summary && <p className="mt-3 line-clamp-4 leading-relaxed">{evt.summary}</p>}
                   <div className="mt-3 flex flex-col gap-1.5 text-sm text-muted-foreground">
-                    {evt.starts_at && <p className="flex items-center gap-2"><Calendar className="size-4 shrink-0" /> {formatIstDateTime(evt.starts_at)}</p>}
+                    {evt.starts_at && <p className="flex items-center gap-2"><Calendar className="size-4 shrink-0" /> {evt.date_only ? eventDays(evt) : formatIstDateTime(evt.starts_at)}</p>}
                     {evt.venue && <p className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /> {evt.venue}</p>}
                     {(evt.fee || evt.eligibility) && <p>{[evt.fee && `Fee: ${evt.fee}`, evt.eligibility].filter(Boolean).join(", ")}</p>}
                   </div>
@@ -215,7 +234,7 @@ export default function DiscoverPage() {
                   {evt.starts_at && <Button onClick={() => void addToCalendar(evt)}><CalendarPlus className="size-4" /> Add to calendar</Button>}
                   <Button variant="outline" asChild>
                     <a href={evt.registration_url || evt.source_url} target="_blank" rel="noopener noreferrer">
-                      {evt.registration_url ? "Register" : "Event page"} <ExternalLink />
+                      {evt.date_only || evt.own_page ? "Event page" : evt.registration_url && evt.registration_url !== evt.source_url ? "Register" : "Organiser's site"} <ExternalLink />
                     </a>
                   </Button>
                 </div>

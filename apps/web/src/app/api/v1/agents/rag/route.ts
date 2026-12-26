@@ -14,6 +14,7 @@ import { callLlmWithTools, type ChatMessage, type ToolDef } from "@/lib/ai/clien
 import { answerFromOwnRecords, type OwnRecords } from "@/lib/ai/own-records";
 import { fetchCoursePapers, searchIndexedPyqCourses } from "@/lib/ai/pyq-client";
 import { needsLiveSearch, searchWeb, type WebSearchOutcome } from "@/lib/ai/web-search";
+import { daysOnly, freshEvents, withFresh } from "@/lib/event-finder";
 import { allowRequest } from "@/lib/rate-limit";
 import { searchLibrary } from "@/lib/study-library";
 
@@ -310,11 +311,16 @@ async function answerQuestion(
         .order("starts_at", { ascending: true })
         .limit(8);
       if (args.scope === "internal" || args.scope === "external") q = q.eq("scope", args.scope);
-      const { data } = await q;
-      for (const e of data ?? []) {
-        toolSources.push({ title: e.title, url: e.source_url, type: "discovered_event", verified_at: e.last_verified_at });
+      const [{ data }, found] = await Promise.all([
+        q,
+        Promise.race([freshEvents(todayIso), new Promise<never[]>((done) => setTimeout(done, 5000, []))]),
+      ]);
+      const wanted = found.filter((e) => (args.scope !== "internal" && args.scope !== "external") || e.scope === args.scope);
+      const events = withFresh(data ?? [], wanted).slice(0, 12);
+      for (const e of events) {
+        toolSources.push({ title: e.title, url: e.source_url, type: "discovered_event", verified_at: "last_verified_at" in e ? e.last_verified_at : null });
       }
-      return { events: data ?? [] };
+      return { events: daysOnly(events) };
     },
     get_my_academic_snapshot: async () => {
       if (!uid) return { signed_in: false, note: "Sign in to access private enrollments, attendance, marks, and meetings." };

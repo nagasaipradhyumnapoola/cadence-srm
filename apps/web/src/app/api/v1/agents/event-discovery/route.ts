@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { getTodayIsoIST } from "@cadence/shared";
 import { runEventDiscovery } from "@/lib/event-discovery";
+import { freshEvents, notOver, withFresh } from "@/lib/event-finder";
 import { createRequestSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -21,7 +24,9 @@ export async function GET(req: Request) {
   if (category && category !== "all") query = query.eq("category", category);
   if (q) query = query.ilike("title", `%${q}%`);
 
-  const [evRes, srcRes, runRes] = await Promise.all([
+  const wantsFresh = url.searchParams.get("fresh") === "1";
+  const [found, evRes, srcRes, runRes] = await Promise.all([
+    wantsFresh ? freshEvents(getTodayIsoIST()) : [],
     query,
     supabase.from("event_sources").select("*").order("scope", { ascending: false }),
     supabase
@@ -32,8 +37,14 @@ export async function GET(req: Request) {
       .limit(5),
   ]);
 
+  const matching = found.filter(
+    (e) =>
+      ((scope !== "internal" && scope !== "external") || e.scope === scope) &&
+      (!category || category === "all" || e.category === category) &&
+      (!q || e.title.toLowerCase().includes(q.toLowerCase()))
+  );
   return NextResponse.json({
-    events: evRes.data ?? [],
+    events: withFresh(notOver(evRes.data ?? []), matching),
     sources: srcRes.data ?? [],
     recent_runs: runRes.data ?? [],
   });
