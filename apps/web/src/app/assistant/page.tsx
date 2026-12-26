@@ -10,6 +10,7 @@ import { InBrowser } from "@/components/in-browser";
 import { Markdown } from "@/components/markdown";
 import { useApp } from "@/components/providers";
 import { Button, Modal, PageHeader, Skeleton } from "@/components/ui";
+import { paletteHue } from "@/lib/hue";
 import { createClient } from "@/lib/supabase/client";
 import { formatIstDateTime } from "@/lib/utils";
 
@@ -192,9 +193,9 @@ function Assistant() {
 
       {messages.length === 0 && !busy ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {SUGGESTIONS.map((s) => (
+          {SUGGESTIONS.map((s, i) => (
             <li key={s}>
-              <button type="button" onClick={() => void ask(s, null)} className="press flex h-full min-h-32 w-full cursor-pointer flex-col justify-end rounded-2xl bg-card p-4 text-left leading-snug transition-colors hover:bg-muted sm:p-5">
+              <button type="button" style={paletteHue(i)} onClick={() => void ask(s, null)} className="press tint flex h-full min-h-36 w-full cursor-pointer flex-col justify-end rounded-2xl p-5 text-left text-lg leading-snug font-semibold hover:brightness-115">
                 {s}
               </button>
             </li>

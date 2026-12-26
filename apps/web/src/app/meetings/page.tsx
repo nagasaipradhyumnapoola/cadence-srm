@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, X, Users, Plus, StickyNote } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, CalendarPlus, Check, Copy, Mail, MoreHorizontal, Plus, StickyNote, UserX, Users, Vote, X } from "lucide-react";
 import { getTodayIsoIST } from "@cadence/shared";
+import type { GuestBooking } from "@/app/m/[token]/page";
 import { AppShell } from "@/components/app-shell";
+import { Polls } from "@/components/polls";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
-import { Badge, Button, Card, Chips, EmptyState, Input, Modal, PageHeader, Skeleton, Textarea } from "@/components/ui";
+import { Badge, Button, Card, Chips, EmptyState, Input, Modal, PageHeader, Section, Skeleton, Textarea } from "@/components/ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { hue } from "@/lib/hue";
-import { cn, formatClock, formatIstDateTime, meetingName } from "@/lib/utils";
+import { cn, formatClock, formatIstDateTime, istDate, meetingName } from "@/lib/utils";
 
 interface MeetingRow {
   id: string;
@@ -22,9 +26,17 @@ interface MeetingRow {
   guest_name: string | null;
   guest_email: string | null;
   meeting_notes: string | null;
+  invitee_answers: Record<string, string> | null;
+  cancellation_reason: string | null;
+  /** These three are missing until the database has the booking update. */
+  manage_token?: string;
+  cancelled_by?: "host" | "guest" | null;
+  no_show?: boolean;
 }
 
-const STATUS: Record<string, string> = { pending: "Waiting for you", confirmed: "Confirmed", cancelled: "Cancelled" };
+type Change = { action: "confirm" } | { action: "decline" | "cancel"; reason: string } | { action: "move"; starts_at: string } | { action: "no_show"; value: boolean };
+
+const STATUS: Record<string, string> = { pending: "Waiting for you", confirmed: "Confirmed", cancelled: "Cancelled", declined: "Declined" };
 
 export default function MeetingsPage() {
   const { user, profile, toast } = useApp();
@@ -35,6 +47,13 @@ export default function MeetingsPage() {
   const [selected, setSelected] = useState<MeetingRow | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
   const [newOpen, setNewOpen] = useState(false);
+  const [ending, setEnding] = useState<{ meeting: MeetingRow; action: "cancel" | "decline" } | null>(null);
+  const [reason, setReason] = useState("");
+  const [moving, setMoving] = useState<MeetingRow | null>(null);
+  const [moveTo, setMoveTo] = useState({ date: "", start: "" });
+  const [busy, setBusy] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [mine, setMine] = useState<GuestBooking[]>([]);
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupHandles, setGroupHandles] = useState("");
   const [groupDate, setGroupDate] = useState(getTodayIsoIST());
@@ -63,6 +82,8 @@ export default function MeetingsPage() {
     if (error) toast("Meetings did not load", "error", "Check your connection and try again.");
     else setRows((data ?? []) as MeetingRow[]);
     setLoading(false);
+    const booked = await supabase.rpc("my_bookings");
+    setMine(Array.isArray(booked.data) ? (booked.data as GuestBooking[]) : []);
   }, [supabase, user, tab, toast]);
 
   useEffect(() => {
@@ -80,20 +101,31 @@ export default function MeetingsPage() {
   const now = Date.now();
   const filtered = rows.filter((m) => {
     if (tab === "cancelled") return m.status === "cancelled" || m.status === "declined";
-    if (tab === "past") return m.status !== "cancelled" && Date.parse(m.ends_at) < now;
+    if (tab === "past") return m.status !== "cancelled" && m.status !== "declined" && Date.parse(m.ends_at) < now;
     return m.status !== "cancelled" && m.status !== "declined" && Date.parse(m.ends_at) >= now;
   });
 
-  async function updateStatus(id: string, status: string) {
-    const { error } = await supabase.from("meetings").update({ status }).eq("id", id);
-    if (error) {
-      toast("Update failed", "error", error.message);
+  const withOthers = tab === "upcoming" ? mine.filter((b) => Date.parse(b.ends_at) > now && b.status !== "declined") : [];
+
+  async function change(m: MeetingRow, body: Change, done: string) {
+    setBusy(true);
+    const res = await fetch(`/api/v1/meetings/${m.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const json = await res?.json().catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      toast("Not changed", "error", json?.error ?? "Check your connection and try again.");
       return;
     }
-    toast(`Meeting marked ${status}`, "success");
-    setSelected(null);
+    toast(done, "success", json.emailed ? `${m.guest_name ?? "Your guest"} got an email.` : undefined);
+    setEnding(null);
+    setMoving(null);
+    setReason("");
     void load();
   }
+
+  const guestLink = (m: MeetingRow) => `${window.location.origin}/m/${m.manage_token}`;
+  const mailTo = (m: MeetingRow) =>
+    `mailto:${m.guest_email}?subject=${encodeURIComponent(meetingName(m.title))}&body=${encodeURIComponent(`Hi ${m.guest_name ?? ""},\n\n${meetingName(m.title)}, ${formatIstDateTime(m.starts_at)}.${m.manage_token ? `\n\nSee, move or cancel it here: ${guestLink(m)}` : ""}\n`)}`;
 
   async function saveNotes() {
     if (!selected) return;
@@ -171,6 +203,9 @@ export default function MeetingsPage() {
         subtitle="What is booked, and when everyone is free."
         actions={
           <>
+            <Button variant="outline" onClick={() => setPollOpen(true)}>
+              <Vote /> Ask by poll
+            </Button>
             <Button variant="outline" onClick={() => setGroupOpen(true)}>
               <Users /> Find a group time
             </Button>
@@ -180,6 +215,8 @@ export default function MeetingsPage() {
           </>
         }
       />
+
+      <Polls open={pollOpen} onOpen={() => setPollOpen(true)} onClose={() => setPollOpen(false)} onMeeting={() => void load()} />
 
       <Chips
         label="Which meetings"
@@ -193,12 +230,31 @@ export default function MeetingsPage() {
         ]}
       />
 
+      {withOthers.length > 0 && (
+        <Section title="Booked with others" className="mb-10">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {withOthers.map((b) => (
+                <Link key={b.meeting_id} href={`/m/${b.manage_token}`} className="press block rounded-2xl">
+                  <Card>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-xl break-words">{b.title}</h3>
+                      {b.status !== "confirmed" && <Badge variant={b.status === "pending" ? "warning" : "destructive"}>{b.status === "pending" ? "Not accepted yet" : "Cancelled"}</Badge>}
+                    </div>
+                    <p className="mt-1.5 text-sm">{formatIstDateTime(b.starts_at)}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">With {b.host_name}. Open to move or cancel.</p>
+                  </Card>
+                </Link>
+              ))}
+          </div>
+        </Section>
+      )}
+
       {loading ? (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && withOthers.length > 0 ? null : filtered.length === 0 ? (
         <EmptyState
           icon={<CalendarClock className="size-6" />}
           title={`No ${tab} meetings`}
@@ -220,40 +276,144 @@ export default function MeetingsPage() {
                   {formatIstDateTime(m.starts_at)}, {m.location || "SRM KTR"}
                 </p>
                 {m.guest_name && (
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mt-1 text-sm break-words text-muted-foreground">
                     With {m.guest_name} {m.guest_email ? `(${m.guest_email})` : ""}
+                    {m.no_show ? ", did not come" : ""}
                   </p>
+                )}
+                {m.cancellation_reason && <p className="mt-2 text-sm leading-relaxed">{m.cancelled_by === "guest" ? `${m.guest_name} wrote` : "Reason"}: {m.cancellation_reason}</p>}
+                {m.invitee_answers && Object.keys(m.invitee_answers).length > 0 && (
+                  <dl className="mt-3 flex flex-col gap-2 text-sm">
+                    {Object.entries(m.invitee_answers).map(([q, a]) => (
+                      <div key={q}>
+                        <dt className="text-muted-foreground">{q}</dt>
+                        <dd className="break-words">{String(a)}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <Button size="sm" variant="outline" asChild>
-                  <a href={`/api/v1/meetings/${m.id}/ics`}>Calendar file</a>
-                </Button>
+                {m.status === "pending" && Date.parse(m.ends_at) > now && (
+                  <>
+                    <Button disabled={busy} onClick={() => void change(m, { action: "confirm" }, "Accepted")}>
+                      <Check /> Accept
+                    </Button>
+                    <Button variant="outline" onClick={() => setEnding({ meeting: m, action: "decline" })}>
+                      <X /> Decline
+                    </Button>
+                  </>
+                )}
                 <Button
-                  size="sm"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => {
                     setSelected(m);
                     setNotesDraft(m.meeting_notes || "");
                   }}
                 >
-                  <StickyNote className="size-3.5" /> Notes
+                  <StickyNote /> Notes
                 </Button>
-                {m.status === "pending" && (
-                  <Button size="sm" onClick={() => void updateStatus(m.id, "confirmed")}>
-                    <Check className="size-3.5" /> Accept
-                  </Button>
-                )}
-                {m.status !== "cancelled" && tab === "upcoming" && (
-                  <Button size="sm" variant="ghost" onClick={() => void updateStatus(m.id, "cancelled")}>
-                    <X className="size-3.5 text-destructive" /> Cancel
-                  </Button>
-                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label={`More for ${meetingName(m.title)}`}>
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-52">
+                    {(m.status === "confirmed" || m.status === "pending") && tab === "upcoming" && (
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setMoving(m);
+                          setMoveTo({ date: istDate(m.starts_at), start: new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(new Date(m.starts_at)) });
+                        }}
+                      >
+                        <CalendarClock /> Move
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem asChild>
+                      <a href={`/api/v1/meetings/${m.id}/ics`}><CalendarPlus /> Calendar file</a>
+                    </DropdownMenuItem>
+                    {m.guest_email && (
+                      <DropdownMenuItem asChild>
+                        <a href={mailTo(m)}><Mail /> Email {m.guest_name}</a>
+                      </DropdownMenuItem>
+                    )}
+                    {m.manage_token && m.guest_name && tab === "upcoming" && (
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          void navigator.clipboard?.writeText(guestLink(m));
+                          toast("Guest link copied", "success", "They can move or cancel with it.");
+                        }}
+                      >
+                        <Copy /> Copy guest link
+                      </DropdownMenuItem>
+                    )}
+                    {tab === "past" && m.no_show !== undefined && m.guest_name && (
+                      <DropdownMenuItem onSelect={() => void change(m, { action: "no_show", value: !m.no_show }, "Saved")}>
+                        <UserX /> {m.no_show ? "They did come" : "Did not come"}
+                      </DropdownMenuItem>
+                    )}
+                    {m.status === "confirmed" && tab === "upcoming" && (
+                      <DropdownMenuItem variant="destructive" onSelect={() => setEnding({ meeting: m, action: "cancel" })}>
+                        <X /> Cancel meeting
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      <Modal
+        open={Boolean(ending)}
+        onClose={() => setEnding(null)}
+        title={ending?.action === "decline" ? "Decline this request?" : "Cancel this meeting?"}
+        description={ending ? `${meetingName(ending.meeting.title)}, ${formatIstDateTime(ending.meeting.starts_at)}` : undefined}
+      >
+        {ending && (
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-2 text-sm text-muted-foreground">
+              Why, if you want to say. Your guest can read this.
+              <Textarea maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => setEnding(null)}>Keep it</Button>
+              <Button variant="destructive" disabled={busy} onClick={() => void change(ending.meeting, { action: ending.action, reason }, ending.action === "cancel" ? "Meeting cancelled" : "Declined")}>
+                {ending.action === "cancel" ? "Cancel meeting" : "Decline"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(moving)} onClose={() => setMoving(null)} title="Move this meeting" description={moving ? `${meetingName(moving.title)} is on ${formatIstDateTime(moving.starts_at)}` : undefined}>
+        {moving && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void change(moving, { action: "move", starts_at: new Date(`${moveTo.date}T${moveTo.start}:00+05:30`).toISOString() }, "Meeting moved");
+            }}
+            className="flex flex-col gap-4"
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-2 text-sm text-muted-foreground">
+                New date
+                <Input type="date" required min={getTodayIsoIST()} value={moveTo.date} onChange={(e) => setMoveTo({ ...moveTo, date: e.target.value })} />
+              </label>
+              <label className="flex flex-col gap-2 text-sm text-muted-foreground">
+                Starts
+                <Input type="time" required value={moveTo.start} onChange={(e) => setMoveTo({ ...moveTo, start: e.target.value })} />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setMoving(null)}>Keep the old time</Button>
+              <Button type="submit" disabled={busy}>Move meeting</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <Modal open={newOpen} onClose={() => setNewOpen(false)} title="Add a meeting" description="Times that overlap another booking are refused.">
         <form onSubmit={createMeeting} className="flex flex-col gap-4">
@@ -338,9 +498,21 @@ export default function MeetingsPage() {
                 <p className="col-span-3 text-sm text-muted-foreground">No time works for everyone on this day.</p>
               ) : (
                 groupResult.mutual_slots.map((s) => (
-                  <div key={s.starts_at} className="rounded-xl bg-(--success)/12 py-2 text-center tabular-nums text-sm text-(--success)">
+                  <Button
+                    key={s.starts_at}
+                    type="button"
+                    variant="outline"
+                    className="px-2"
+                    aria-label={`Add a meeting at ${formatClock(s.local_start)}`}
+                    onClick={() => {
+                      const others = groupResult.participants.filter((p) => p.found && p.handle !== profile?.handle);
+                      setNewMtg({ ...newMtg, date: groupDate, start: s.local_start, duration: 45, title: newMtg.title || "Group meeting", guest_name: others.map((p) => p.name ?? p.handle).join(", ").slice(0, 120) });
+                      setGroupOpen(false);
+                      setNewOpen(true);
+                    }}
+                  >
                     {formatClock(s.local_start)}
-                  </div>
+                  </Button>
                 ))
               )}
             </div>

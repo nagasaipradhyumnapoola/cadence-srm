@@ -2,10 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { BookOpen, CalendarDays, MapPin } from "lucide-react";
 import { getTodayIsoIST, parseQuickTask, type DerivedClassSession } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { AttendanceCard, type AttendanceRow } from "@/components/attendance";
+import { Sun } from "@/components/brand";
+import { Sheet, Stats } from "@/components/poster";
 import { DayArc } from "@/components/day-arc";
 import { InBrowser } from "@/components/in-browser";
 import { useApp } from "@/components/providers";
@@ -148,19 +150,24 @@ function Today() {
   const openTasks = tasks.rows
     .filter((t) => !t.done_at)
     .sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9") || Number(b.important) - Number(a.important));
-  const status = data && (data.day_order ? `day order ${data.day_order}` : (data.title || (data.status === "holiday" ? "holiday" : data.status === "no_classes" ? "no classes" : "no day order today")));
+  const status = data && !data.day_order && (data.title || (data.status === "holiday" ? "holiday" : data.status === "no_classes" ? "no classes" : "no day order today"));
   const pending = data?.pending_meetings ?? 0;
+  const stats = [
+    { label: "Day order", value: data?.day_order ?? "None" },
+    { label: "Classes left", value: (data?.today === today ? (data.classes ?? []) : []).filter((c) => Date.parse(c.ends_at) > now).length },
+    { label: "Open tasks", value: openTasks.length },
+  ];
 
   return (
     <>
-      <PageHeader title={formatDay(today, { weekday: "long" })} subtitle={[formatDay(today, { day: "numeric", month: "long" }), status].filter(Boolean).join(", ")} />
+      <PageHeader title={formatDay(today, { weekday: "long" })} subtitle={[formatDay(today, { day: "numeric", month: "long" }), status].filter(Boolean).join(", ")} stats={data ? stats : undefined} />
       {stale && (
         <p role="status" className="-mt-4 mb-6 text-sm text-muted-foreground">
           {data ? "Showing your last saved copy. It updates when you are back online." : "Your day did not load. Check your connection."}
         </p>
       )}
 
-      <div className="flex flex-col gap-10 lg:gap-14">
+      <div className="flex flex-col gap-14 lg:gap-24">
         {data ? <Classes data={data} now={now} today={today} /> : !stale && <Skeleton className="h-80" />}
 
         {pending > 0 && (
@@ -170,7 +177,7 @@ function Today() {
           </Link>
         )}
 
-        <div className={cn("grid grid-cols-1 gap-10 lg:gap-8", soonExams.length > 0 && "lg:grid-cols-2")}>
+        <div className={cn("grid grid-cols-1 gap-14 lg:gap-12", soonExams.length > 0 && "lg:grid-cols-2")}>
           <Tasks tasks={openTasks} today={today} save={tasks.save} />
           {soonExams.length > 0 && (
             <Section title="Exams" href="/exams">
@@ -178,8 +185,8 @@ function Today() {
                 {soonExams.map((e) => {
                   const days = daysBetween(today, e.exam_date);
                   return (
-                    <Link key={e.id} href="/exams" style={hue(e.subject)} className="tint press flex min-h-44 flex-col rounded-2xl border p-4">
-                      <span className="num text-5xl text-hue">{days}</span>
+                    <Link key={e.id} href="/exams" style={hue(e.subject)} className="tint press flex min-h-52 flex-col rounded-2xl border p-5">
+                      <span className="num text-6xl text-hue">{days}</span>
                       <span className="mt-1 text-xs text-muted-foreground">{days === 0 ? "days, it is today" : days === 1 ? "day, tomorrow" : `days, ${formatDay(e.exam_date)}`}</span>
                       <span className="mt-auto line-clamp-2 pt-4 text-sm leading-snug">{e.subject}</span>
                       <span className="mt-1 truncate text-xs text-muted-foreground">{[e.exam_name, examTime(e), e.venue].filter(Boolean).join(", ")}</span>
@@ -232,7 +239,7 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
         <Button size="lg" className="mt-6" asChild>
           <Link href={data.has_courses ? "/settings" : "/connect"}>{data.has_courses ? "Open settings" : "Import from SRM"}</Link>
         </Button>
-        <BorderBeam size={120} duration={9} colorFrom="#efe9e2" colorTo="#e9a98a" />
+        <BorderBeam size={120} duration={9} colorFrom="#f5f5f4" colorTo="#47f55a" />
       </Card>
     );
   }
@@ -256,24 +263,53 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
   }
 
   const laterDay = later && (relativeDay(today, later.date) === "tomorrow" ? "tomorrow" : formatDay(later.date, { weekday: "long" }));
+  const lead = main ?? later?.classes[0];
+  const after = main && classes[classes.indexOf(main) + 1];
   return (
-    <section aria-label="Classes" className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
-      <DayArc classes={shown} now={now}>
-        <p className="text-sm text-muted-foreground">
-          {current ? `Ends in ${minutes(ends(current) - now)}` : main ? `Starts in ${minutes(starts(main) - now)}` : classes.length ? "Classes are over" : "No classes today"}
-        </p>
-        <h2 className="mt-1 line-clamp-3 text-xl sm:text-2xl">{main?.course_title ?? later?.classes[0].course_title ?? "Rest of the day is free"}</h2>
-        {!main && later && (
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {laterDay} at {formatIstTime(later.classes[0].starts_at)}
+    <section aria-label="Classes" className="flex flex-col gap-8 sm:gap-10">
+      <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-2 lg:gap-14">
+        <DayArc classes={shown} now={now}>
+          <Sun turning clay className="mx-auto size-[56%]" />
+        </DayArc>
+        <Sheet
+          corner={
+            <>
+              <Link href="/calendar" aria-label="Open the calendar" className="press flex size-12 items-center justify-center rounded-full bg-(--green) text-black">
+                <CalendarDays aria-hidden className="size-5" />
+              </Link>
+              <Link href="/study" aria-label="Open the library" className="press flex size-12 items-center justify-center rounded-full text-white">
+                <BookOpen aria-hidden className="size-5" />
+              </Link>
+            </>
+          }
+        >
+          <p className="max-w-[60%] font-light italic">
+            {current ? `Ends in ${minutes(ends(current) - now)}` : main ? `Starts in ${minutes(starts(main) - now)}` : classes.length ? "Classes are over" : "No classes today"}
           </p>
-        )}
-      </DayArc>
+          <h2 className="mt-7 line-clamp-3 text-[2rem] break-words sm:text-5xl">{lead?.course_title ?? "Rest of the day is free"}</h2>
+          {lead && (
+            <Stats
+              className="mt-7 [&_dd]:text-2xl sm:[&_dd]:text-3xl"
+              items={[
+                { label: "Room", value: lead.room || "None" },
+                { label: "Starts", value: shortTime(lead.starts_at) },
+                main ? { label: "Ends", value: shortTime(main.ends_at) } : { label: "Day", value: formatDay(later!.date, { weekday: "short" }) },
+              ]}
+            />
+          )}
+          {(after || (!main && lead)) && (
+            <p className="mt-7 flex min-h-14 items-center justify-between gap-4 rounded-full border border-foreground/50 px-6 py-2">
+              <span className="line-clamp-2 min-w-0 leading-snug font-semibold">{after ? `Next, ${after.course_title}` : `First class ${laterDay}`}</span>
+              <span className="shrink-0 font-light italic">{formatIstTime((after ?? lead!).starts_at)}</span>
+            </p>
+          )}
+        </Sheet>
+      </div>
       <div>
         {!classes.length && later && (
-          <h3 className="mb-3 text-xl">{formatDay(later.date, { weekday: "long", day: "numeric", month: "short" })}</h3>
+          <h3 className="mb-4 text-2xl">{formatDay(later.date, { weekday: "long", day: "numeric", month: "short" })}</h3>
         )}
-        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {shown.map((c) => (
             <ClassTile key={`${c.starts_at}-${c.course_code}`} item={c} state={c === current ? "now" : ends(c) <= now ? "over" : "ahead"} progress={(now - starts(c)) / (ends(c) - starts(c))} />
           ))}
@@ -283,14 +319,16 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
   );
 }
 
+const shortTime = (iso: string) => formatIstTime(iso).replace(/\s?[ap]m/i, "");
+
 function ClassTile({ item, state, progress }: { item: DerivedClassSession; state: "now" | "over" | "ahead"; progress: number }) {
   return (
     <li
       style={hue(item.course_title)}
       aria-current={state === "now" ? "time" : undefined}
-      className={cn("relative flex min-h-40 flex-col overflow-hidden rounded-2xl border p-4", state === "now" ? "lit" : state === "over" ? "border-border/60 text-muted-foreground" : "tint")}
+      className={cn("relative flex min-h-44 flex-col overflow-hidden rounded-2xl border p-5", state === "now" ? "lit" : state === "over" ? "border-border/60 text-muted-foreground" : "tint")}
     >
-      <span className={cn("num text-xl", state === "ahead" && "text-hue")}>{formatIstTime(item.starts_at).replace(/\s?[ap]m/i, "")}</span>
+      <span className={cn("num text-2xl", state === "ahead" && "text-hue")}>{shortTime(item.starts_at)}</span>
       <span className={cn("mt-2 line-clamp-3 text-sm leading-snug", state === "now" && "font-bold")}>{item.course_title}</span>
       <span className="mt-auto flex items-center gap-1 pt-3 text-xs text-muted-foreground">
         {item.room ? (

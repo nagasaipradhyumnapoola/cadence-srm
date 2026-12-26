@@ -28,6 +28,15 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
   const { user, loadingAuth, unreadNotifications } = useApp();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const area = areaForPath(pathname);
+  const section = area?.label.toLowerCase();
+
+  // Windows and menus open outside this shell, so the page itself carries the colour too.
+  useEffect(() => {
+    if (section) document.documentElement.dataset.section = section;
+    return () => {
+      delete document.documentElement.dataset.section;
+    };
+  }, [section]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -63,19 +72,19 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
   }
 
   return (
-    <div className="min-h-dvh">
+    <div data-section={section} className="min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[95] focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:text-primary-foreground">
         Skip to content
       </a>
 
       <header className="sticky top-0 z-40 bg-linear-to-b from-background from-70% to-transparent pb-3 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:h-20 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8 lg:h-20">
           <Link href="/today" aria-label="Cadence home" className="press flex h-11 shrink-0 items-center gap-2.5 rounded-full">
             <Sun className="size-10" />
             <Wordmark aria-hidden className="h-[1.4rem] md:hidden lg:block" />
           </Link>
 
-          <nav aria-label="Main" className="mx-auto hidden items-center rounded-full bg-muted/70 p-1 md:flex">
+          <nav aria-label="Main" className="mx-auto hidden items-center rounded-full border border-foreground/30 p-1 md:flex">
             {NAV_AREAS.map((a) => (
               <Link
                 key={a.label}
@@ -83,7 +92,7 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
                 aria-current={a === area ? "page" : undefined}
                 className={cn(
                   "flex h-10 items-center rounded-full px-4 text-sm font-medium transition-colors duration-200 lg:px-5",
-                  a === area ? "bg-(--primary-soft) text-(--primary-ink)" : "text-muted-foreground hover:text-foreground"
+                  a === area ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {a.label}
@@ -129,7 +138,7 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
         </div>
 
         {area && area.pages.length > 1 && (
-          <nav aria-label={area.label} className="no-scrollbar mx-auto flex max-w-6xl gap-6 overflow-x-auto px-4 sm:gap-8 sm:px-6 lg:px-8">
+          <nav aria-label={area.label} className="no-scrollbar mx-auto flex max-w-6xl gap-6 overflow-x-auto px-5 sm:gap-8 sm:px-8">
             {area.pages.map((p) => {
               const active = isOnPage(pathname, p.href);
               return (
@@ -150,13 +159,13 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
         )}
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl px-4 pt-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-20 lg:px-8">
+      <main id="main" className="mx-auto w-full max-w-6xl px-5 pt-7 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-12 md:pb-28">
         {children}
       </main>
 
       <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-32 bg-linear-to-t from-background to-transparent md:hidden" />
       <div className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-md gap-2 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
-        <nav aria-label="Main" className="flex h-16 min-w-0 flex-1 items-center rounded-full bg-(--surface-muted)/80 shadow-[0_8px_40px_-8px] shadow-black/60 px-1.5 backdrop-blur-xl">
+        <nav aria-label="Main" className="flex h-16 min-w-0 flex-1 items-center rounded-full border border-foreground/25 bg-(--page)/90 px-1.5 backdrop-blur-xl">
           {NAV_AREAS.filter((a) => a !== ASK_AREA).map((a) => (
             <Link
               key={a.label}
@@ -164,7 +173,7 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
               aria-current={a === area ? "page" : undefined}
               className={cn(
                 "press flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] font-medium leading-none",
-                a === area ? "bg-(--primary-soft) text-(--primary-ink)" : "text-muted-foreground"
+                a === area ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground"
               )}
             >
               <a.icon className="size-5" />
@@ -176,9 +185,9 @@ export function AppShell({ children, allowGuest = false }: { children: React.Rea
           type="button"
           onClick={() => setPaletteOpen(true)}
           aria-label="Search, add or ask"
-          className="press flex size-16 shrink-0 cursor-pointer items-center justify-center rounded-full sunlit text-primary-foreground shadow-[0_8px_30px_-6px] shadow-primary/45"
+          className="press flex size-16 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-black"
         >
-          <Sun plain turning className="size-10" />
+          <Sun turning className="size-10" />
         </button>
       </div>
 
@@ -196,7 +205,7 @@ function AccountMenu() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Your account">
           <Avatar className="size-9">
-            <AvatarFallback className="bg-(--primary-soft) text-foreground">
+            <AvatarFallback className="bg-(--violet) font-semibold text-black">
               {profile?.full_name?.trim()[0]?.toUpperCase() ?? <UserRound className="size-4" />}
             </AvatarFallback>
           </Avatar>

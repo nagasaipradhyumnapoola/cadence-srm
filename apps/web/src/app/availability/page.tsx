@@ -8,9 +8,18 @@ import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
 import { createClient } from "@/lib/supabase/client";
 import { Badge, Button, Card, Input, List, PageHeader, Section, Select } from "@/components/ui";
-import { formatClock } from "@/lib/utils";
+import { formatClock, formatDay } from "@/lib/utils";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+interface DateRow {
+  id: string;
+  date: string;
+  kind: "off" | "hours";
+  start_time: string | null;
+  end_time: string | null;
+  label: string | null;
+}
 
 interface RuleRow {
   id: string;
@@ -27,6 +36,9 @@ export default function AvailabilityPage() {
   const { user, toast } = useApp();
   const supabase = useMemo(() => createClient(), []);
   const [rules, setRules] = useState<RuleRow[]>([]);
+  /** Null until loaded, or when the database does not have this table yet. */
+  const [dates, setDates] = useState<DateRow[] | null>(null);
+  const [newDate, setNewDate] = useState({ date: getTodayIsoIST(new Date(Date.now() + 86400000)), kind: "off" as DateRow["kind"], start_time: "10:00", end_time: "16:00" });
   const [previewDate, setPreviewDate] = useState(getTodayIsoIST());
   const [preview, setPreview] = useState<{
     dayOrder: number | null;
@@ -51,6 +63,8 @@ export default function AvailabilityPage() {
       .order("day_of_week")
       .order("start_time");
     setRules((data ?? []) as RuleRow[]);
+    const special = await supabase.from("availability_dates").select("*").eq("user_id", user.id).gte("date", getTodayIsoIST()).order("date");
+    setDates(special.error ? null : (special.data as DateRow[]));
 
     const res = await fetch(`/api/v1/availability?date=${previewDate}&duration=30`);
     if (res.ok) setPreview(await res.json());
@@ -76,6 +90,31 @@ export default function AvailabilityPage() {
       return;
     }
     toast("Saved", "success");
+    void load();
+  }
+
+  async function addDate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    const hours = newDate.kind === "hours";
+    if (hours && newDate.end_time <= newDate.start_time) {
+      toast("Not saved", "error", "The end must be after the start.");
+      return;
+    }
+    const { error } = await supabase
+      .from("availability_dates")
+      .upsert({ user_id: user.id, date: newDate.date, kind: newDate.kind, start_time: hours ? newDate.start_time : null, end_time: hours ? newDate.end_time : null }, { onConflict: "user_id,date" });
+    if (error) {
+      toast("Not saved", "error", error.message);
+      return;
+    }
+    toast("Saved", "success", hours ? "Only these hours are open that day." : "No one can book that day.");
+    void load();
+  }
+
+  async function removeDate(id: string) {
+    const { error } = await supabase.from("availability_dates").delete().eq("id", id);
+    if (error) toast("Not removed", "error", error.message);
     void load();
   }
 
@@ -123,6 +162,44 @@ export default function AvailabilityPage() {
               <Button type="submit" className="w-full">Add hours</Button>
             </form>
           </Card>
+
+          {dates && (
+            <Card>
+              <h2 className="text-2xl">One day is different</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Going home or busy with a fest? Change just that date.</p>
+              <form onSubmit={addDate} className="mt-4 flex flex-col gap-3">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Input type="date" required aria-label="Date to change" min={getTodayIsoIST()} value={newDate.date} onChange={(e) => setNewDate({ ...newDate, date: e.target.value })} />
+                  <Select aria-label="What changes" value={newDate.kind} onChange={(e) => setNewDate({ ...newDate, kind: e.target.value as DateRow["kind"] })}>
+                    <option value="off">Day off</option>
+                    <option value="hours">Other hours</option>
+                  </Select>
+                  {newDate.kind === "hours" && (
+                    <>
+                      <Input type="time" required aria-label="Open from" value={newDate.start_time} onChange={(e) => setNewDate({ ...newDate, start_time: e.target.value })} />
+                      <Input type="time" required aria-label="Open until" value={newDate.end_time} onChange={(e) => setNewDate({ ...newDate, end_time: e.target.value })} />
+                    </>
+                  )}
+                </div>
+                <Button type="submit" variant="outline" className="w-full">Save this date</Button>
+              </form>
+              {dates.length > 0 && (
+                <ul className="mt-4 divide-y divide-foreground/[0.06]">
+                  {dates.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-3 py-1">
+                      <span>
+                        {formatDay(d.date)}
+                        <span className="block text-sm text-muted-foreground">{d.kind === "off" ? "Day off" : `${formatClock(String(d.start_time))} to ${formatClock(String(d.end_time))}`}</span>
+                      </span>
+                      <Button variant="ghost" size="icon" aria-label={`Remove ${formatDay(d.date)}`} onClick={() => void removeDate(d.id)}>
+                        <Trash2 />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
 
           {rules.length > 0 && (
             <Section title="Your hours">

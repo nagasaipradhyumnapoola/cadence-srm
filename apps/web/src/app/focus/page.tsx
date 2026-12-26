@@ -8,6 +8,7 @@ import { clock, setFocus, useFocus } from "@/components/focus-timer";
 import { useApp } from "@/components/providers";
 import { Sun } from "@/components/brand";
 import { Button, Card, Chips, Input, List, PageHeader, Section } from "@/components/ui";
+import { Stats } from "@/components/poster";
 import { hue } from "@/lib/hue";
 import { usePersonalRows, type FocusRow, type TaskRow } from "@/lib/personal-rows";
 import { createClient } from "@/lib/supabase/client";
@@ -69,16 +70,16 @@ function Focus() {
   return (
     <>
       <PageHeader title="Focus" subtitle="The sun goes down as your time runs out." />
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
+      <div className="grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
         <div className="flex flex-col items-center">
           {/* The sun stands on the horizon at the start and is gone below it at the end. */}
           <div aria-hidden className="relative h-44 w-full max-w-lg overflow-hidden border-b-2 border-foreground/25 sm:h-72">
             <div className="absolute inset-x-0 bottom-0 flex justify-center transition-transform duration-1000 ease-linear" style={{ transform: `translateY(${(1 - left / total) * 100}%)` }}>
-              <Sun turning={Boolean(state?.endsAt)} className="size-42 sm:size-68" />
+              <Sun clay turning={Boolean(state?.endsAt)} className="size-42 sm:size-68" />
             </div>
           </div>
           <div className="mt-5 text-center">
-            <span role="timer" className="num text-6xl sm:text-8xl">{clock(left)}</span>
+            <span role="timer" className="num text-7xl sm:text-[8.5rem]">{clock(left)}</span>
             {state && <p className="mt-3 text-muted-foreground">{state.endsAt ? state.label || "Focus" : "Paused"}</p>}
           </div>
           {state ? (
@@ -114,14 +115,7 @@ function Focus() {
 
         <div className="flex flex-col gap-10">
           <Card>
-            <dl className="grid grid-cols-3 divide-x divide-border text-center">
-              {[["Today", hours(byDay.get(today) ?? 0)], ["Last 7 days", hours(weekMinutes)], ["Streak", `${streak} ${streak === 1 ? "day" : "days"}`]].map(([name, value]) => (
-                <div key={name} className="flex flex-col-reverse justify-end">
-                  <dt className="text-sm text-muted-foreground">{name}</dt>
-                  <dd className="num mb-1.5 text-2xl">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <Stats items={[{ label: "Today", value: hours(byDay.get(today) ?? 0) }, { label: "7 days", value: hours(weekMinutes) }, { label: "Streak", value: streak, unit: streak === 1 ? "day" : "days" }]} className="[&_dd]:text-2xl sm:[&_dd]:text-2xl" />
             {bySubject.length > 0 && (
               <ul className="mt-6 flex flex-col gap-4">
                 {bySubject.slice(0, 6).map(([name, m]) => (

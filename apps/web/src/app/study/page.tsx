@@ -131,9 +131,13 @@ function Browse({ initialQuery }: { initialQuery: string }) {
   }, [supabase, user]);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-14 sm:gap-20">
       <div>
-        <PageHeader title="Library" subtitle={info ? `${info.files.toLocaleString("en-IN")} papers, question banks and notes for ${info.subjects} subjects.` : "Papers, question banks and notes."} />
+        <PageHeader
+          title="Study library"
+          subtitle="Papers, question banks and notes, sorted by subject."
+          stats={info ? [{ label: "Files", value: info.files.toLocaleString("en-IN") }, { label: "Subjects", value: info.subjects }] : undefined}
+        />
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" aria-label="Search the library" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Subject, unit or course code" className="h-15 rounded-full pr-5 pl-13 md:text-base" />

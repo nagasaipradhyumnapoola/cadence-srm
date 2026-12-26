@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Onest } from "next/font/google";
+import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "@/components/providers";
 
-/** Headings and big numbers. The width axis is what makes them wide. */
-const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
+/** Titles and big numbers. The slanted cut is used for one word in a title and for small labels. */
+const display = Red_Hat_Display({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-red-hat", display: "swap" });
 
-const onest = Onest({ subsets: ["latin"], variable: "--font-onest", display: "swap" });
+const text = Red_Hat_Text({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-red-hat-text", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://web-mrud.vercel.app"),
@@ -22,13 +22,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#100f0e",
+  themeColor: "#000000",
   colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${archivo.variable} ${onest.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`dark ${display.variable} ${text.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh antialiased selection:bg-primary selection:text-primary-foreground">
         <AppProviders>{children}</AppProviders>
       </body>

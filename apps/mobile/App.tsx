@@ -18,9 +18,9 @@ Notifications.setNotificationHandler({
 });
 
 /** The web app in full screen. It brings its own navigation, so none is added here. */
-const background = "#100F0E";
-const cream = "#F7F1EA";
-const sun = "#E9A98A";
+const background = "#000000";
+const cream = "#f5f5f4";
+const sun = "#47f55a";
 
 export default function App() {
   const web = useRef<WebView>(null);

@@ -6,6 +6,7 @@ import { ClipboardList, Copy, Pencil, Plus, Share2, Trash2, Users } from "lucide
 import { currentTermCourses, getTodayIsoIST } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
+import { Sticker } from "@/components/poster";
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Textarea } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { examTime, useClassExams, type ClassExam, type ClassRole, type MyClass } from "@/lib/class-exams";
@@ -93,9 +94,14 @@ function Exams() {
       )}
 
       {status === "ready" && classes.length === 0 && (
-        <Card className="max-w-lg">
-          <ClassStart initialCode={inviteCode} onDone={finishJoin} />
-        </Card>
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
+          <Card>
+            <ClassStart initialCode={inviteCode} onDone={finishJoin} />
+          </Card>
+          <Sticker word="Class exams" color="violet" className="mx-auto hidden size-72 lg:inline-flex">
+            <ClipboardList className="size-24" strokeWidth={1.5} />
+          </Sticker>
+        </div>
       )}
 
       {status === "ready" && classes.length > 0 && (
@@ -344,11 +350,11 @@ function AddExams({ classes, onDone }: { classes: MyClass[]; onDone: () => void 
   const supabase = useMemo(() => createClient(), []);
   const [classId, setClassId] = useState(classes[0]?.id ?? "");
   const [examName, setExamName] = useState("CT1");
-  const [rows, setRows] = useState<DraftRow[]>([emptyRow()]);
+  const [rows, setRows] = useState<DraftRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Start from the rep's own courses, so most of the typing is already done.
+  // Start from the rep's own courses, so most of the typing is already done. No row shows until they are here, or typing would be lost.
   useEffect(() => {
     if (!user) return;
     let live = true;
@@ -359,7 +365,7 @@ function AddExams({ classes, onDone }: { classes: MyClass[]; onDone: () => void 
       .eq("is_active", true)
       .then(({ data }) => {
         const courses = [...new Map(currentTermCourses(data ?? [], getTodayIsoIST()).map((c) => [c.course_code as string, c])).values()];
-        if (live && courses.length) setRows(courses.map((c) => emptyRow(c.course_title || c.course_code, c.course_code)));
+        if (live) setRows(courses.length ? courses.map((c) => emptyRow(c.course_title || c.course_code, c.course_code)) : [emptyRow()]);
       });
     return () => {
       live = false;
@@ -418,6 +424,7 @@ function AddExams({ classes, onDone }: { classes: MyClass[]; onDone: () => void 
         </label>
       </div>
       <div className="mt-4 flex flex-col gap-3">
+        {rows.length === 0 && <Skeleton className="h-48" />}
         {rows.map((r, i) => (
           <fieldset key={r.key} className="rounded-2xl bg-foreground/[0.04] p-4">
             <legend className="sr-only">Exam {i + 1}</legend>

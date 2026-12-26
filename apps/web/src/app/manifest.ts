@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Classes, exam dates, notes, past papers, tasks and meetings for SRM KTR students.",
     start_url: "/today",
     display: "standalone",
-    background_color: "#100f0e",
-    theme_color: "#100f0e",
+    background_color: "#000000",
+    theme_color: "#000000",
     icons: [
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
       { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },

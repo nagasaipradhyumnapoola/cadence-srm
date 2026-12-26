@@ -12,36 +12,56 @@
 @custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
 @custom-variant data-vertical (&:where([data-orientation="vertical"]));
 
-:root {
+:root,
+/* A black tile lying on a white sheet. */
+.night {
   color-scheme: dark;
 
-  /* Warm charcoal. Pure black next to bright text is hard on the eyes. */
-  --bg: #100f0e;
-  --surface: #1b1918;
-  --surface-muted: #292523;
-  --border: #332e2b;
-  --text: #efe9e2;
-  --text-muted: #afa59d;
+  /* Black, white, one green and one violet, all flat. */
+  --page: #000000;
+  --bg: var(--page);
+  --surface: #161618;
+  --surface-muted: #242428;
+  --border: #36363d;
+  --text: #ffffff;
+  --text-muted: #a9a9b3;
+  --green: #47f55a;
+  --violet: #8280ff;
 
-  /* The sun in the logo. Used for the main action and for what is selected. */
-  --primary: #e9a98a;
-  --primary-hover: #f0bba1;
-  --primary-soft: #332822;
-  --primary-ink: #f0c2aa;
+  --accent: #ffd65c;
+  --accent-soft: #2e2811;
+  --warning: #ffd65c;
+  --danger: #ff8a8a;
+  --success: #6fdf8b;
+  --unknown: #9a9aa5;
 
-  --accent: #dcc79b;
-  --accent-soft: #2e2920;
-  --warning: #dcc79b;
-  --danger: #e39a9c;
-  --success: #a9cba4;
-  --unknown: #a69b93;
-
-  /* The colour of the subject being shown. Set per element. */
-  --hue: var(--primary);
-  --ink-on-hue: #1f1611;
+  /* Pages outside the five areas, and the site before signing in. */
+  --section: var(--green);
+  --ink-on-hue: #0b0b0d;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --radius: 1rem;
+}
+
+/* Areas take turns between green and violet. The shell sets `data-section`, and all of these follow it. */
+[data-section="today"],
+[data-section="plan"],
+[data-section="ask"] {
+  --section: var(--green);
+}
+[data-section="study"],
+[data-section="meet"] {
+  --section: var(--violet);
+}
+:root,
+.night,
+[data-section] {
+  --primary: var(--section);
+  --primary-hover: color-mix(in oklab, var(--section) 85%, white);
+  --primary-soft: color-mix(in oklab, var(--section) 17%, #101012);
+  --primary-ink: color-mix(in oklab, var(--section) 78%, white);
+  /* The colour of the subject being shown. Set per element. */
+  --hue: var(--primary);
 }
 
 @theme inline {
@@ -57,7 +77,7 @@
   --color-secondary-foreground: var(--text);
   --color-muted: var(--surface-muted);
   --color-muted-foreground: var(--text-muted);
-  /* What a pointed-at menu row uses, not the orange above. */
+  /* What a pointed-at menu row uses, not the main colour above. */
   --color-accent: var(--surface-muted);
   --color-accent-foreground: var(--text);
   --color-destructive: var(--danger);
@@ -67,11 +87,9 @@
   --color-hue: var(--hue);
   --color-ink: var(--ink-on-hue);
 
-  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-display--font-variation-settings: "wdth" 116;
-
-  --radius-sm: 0.375rem;
+  --font-sans: var(--font-red-hat-text), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-red-hat), ui-sans-serif, system-ui, sans-serif;
+  --font-display----radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.875rem;
   --radius-xl: 1.125rem;
@@ -103,12 +121,23 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-    font-variation-settings: "wdth" 116;
-    font-weight: 750;
-    line-height: 1.1;
-    letter-spacing: -0.025em;
+    font-family: var(--font-red-hat), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
     text-wrap: balance;
+  }
+
+  /* Titles sit tight, so cut-off ones need room for the tails of g, p and y. */
+  :is(h1, h2, h3)[class*="line-clamp"] {
+    padding-bottom: 0.14em;
+  }
+
+  /* The slanted word in a title. */
+  :is(h1, h2, h3) em {
+    font-weight: 300;
+    font-style: italic;
+    letter-spacing: -0.05em;
   }
 }
 
@@ -116,15 +145,13 @@ html,
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-red-hat-text), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 /* `hidden` here would make the body its own scroll box and stop sticky headers from sticking. */
 body {
   overflow-x: clip;
-  background-image: radial-gradient(70rem 26rem at 50% -8rem, color-mix(in oklab, var(--primary) 7%, transparent), transparent);
-  background-repeat: no-repeat;
 }
 
 /* iOS zooms the page when a focused field has text smaller than 16px. */
@@ -138,35 +165,50 @@ body {
 
 /* Big figures. */
 @utility num {
-  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  font-variation-settings: "wdth" 120;
+  font-family: var(--font-red-hat), ui-sans-serif, system-ui, sans-serif;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
   line-height: 1;
 }
 
-/* A card that glows faintly in its subject's colour. */
+/* A flat card in a deep shade of its subject's colour. */
 @utility tint {
-  --text-muted: color-mix(in oklab, var(--text) 80%, transparent);
-  background:
-    radial-gradient(120% 150% at 100% 0%, color-mix(in oklab, var(--hue) 17%, transparent), transparent 75%),
-    color-mix(in oklab, var(--hue) 5%, var(--surface));
+  --text-muted: color-mix(in oklab, var(--text) 74%, transparent);
+  /* As an image, so it wins over the card's own background colour. */
+  background-image: linear-gradient(color-mix(in oklab, var(--hue) 28%, var(--surface)) 0 0);
   border-color: transparent;
+}
+
+/* White paper. Everything on it turns dark. */
+@utility sheet {
+  --bg: #ffffff;
+  --text: #0b0b0d;
+  --text-muted: #5c5c66;
+  --surface: #f1f1f4;
+  --surface-muted: #e7e7ec;
+  --border: #c9c9d2;
+  --primary-soft: color-mix(in oklab, var(--section) 28%, white);
+  --primary-ink: #0b0b0d;
+  --success: #0b7a24;
+  --danger: #b3261e;
+  --warning: #7a5a00;
+  background: #ffffff;
+  color: var(--text);
 }
 
 /* The one card that is happening now. */
 @utility lit {
   --text: var(--ink-on-hue);
   --text-muted: color-mix(in oklab, var(--ink-on-hue) 82%, transparent);
-  background: linear-gradient(150deg, color-mix(in oklab, var(--hue) 88%, white), var(--hue) 75%);
+  background-image: linear-gradient(var(--hue) 0 0);
   border-color: transparent;
   color: var(--ink-on-hue);
 }
 
-/* The logo and the main button share one soft light. */
+/* What is chosen, and the main action: one flat colour. */
 @utility sunlit {
-  background: linear-gradient(150deg, #f1c4ac, var(--primary) 70%);
+  background: var(--primary);
 }
 
 @utility press {

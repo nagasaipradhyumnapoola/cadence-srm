@@ -10,14 +10,14 @@
     "splash": {
       "image": "./assets/adaptive-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#100F0E"
+      "backgroundColor": "#000000"
     },
     "android": {
       "package": "in.edu.srmist.cadence",
       "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#E9A98A"
+        "backgroundColor": "#8280ff"
       },
       "permissions": [
         "INTERNET",

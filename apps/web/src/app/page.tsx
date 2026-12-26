@@ -2,8 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { BookOpen, CalendarDays, ChevronsDown } from "lucide-react";
 import type { DerivedClassSession } from "@cadence/shared";
 import { Sun, Wordmark } from "@/components/brand";
+import { LooseArrow, Stats, Sticker } from "@/components/poster";
 import { DayArc } from "@/components/day-arc";
 import { useApp } from "@/components/providers";
 import { Button } from "@/components/ui";
@@ -47,10 +49,9 @@ export default function LandingPage() {
   }, []);
 
   const facts = [
-    { value: live?.day_order, label: "is today's day order" },
-    { value: library?.info.files, label: "papers and notes" },
-    { value: library?.info.subjects, label: "subjects" },
-    { value: live?.database?.verified_events, label: "events around KTR" },
+    { value: library?.info.files, label: "Papers and notes" },
+    { value: library?.info.subjects, label: "Subjects" },
+    { value: live?.database?.verified_events, label: "Events near KTR" },
   ].filter((f): f is { value: number; label: string } => Boolean(f.value));
 
   return (
@@ -62,13 +63,13 @@ export default function LandingPage() {
             <Wordmark aria-hidden className="h-6" />
           </Link>
           <nav aria-label="Main" className="flex items-center gap-1">
-            <Button variant="ghost" className="hidden text-foreground sm:inline-flex" asChild>
+            <Button variant="ghost" className="hidden bg-background text-foreground sm:inline-flex" asChild>
               <Link href="/study">Library</Link>
             </Button>
-            <Button variant="ghost" className="hidden text-foreground sm:inline-flex" asChild>
+            <Button variant="ghost" className="hidden bg-background text-foreground sm:inline-flex" asChild>
               <Link href="/downloads">Get the apps</Link>
             </Button>
-            <Button variant="outline" asChild>
+            <Button variant="outline" className="bg-background hover:bg-muted" asChild>
               <Link href={start}>{user ? "Open" : "Sign in"}</Link>
             </Button>
           </nav>
@@ -76,61 +77,76 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="relative flex min-h-[max(38rem,100svh)] flex-col overflow-hidden">
-          {/* The sun comes up behind the page. */}
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-3/4 bg-[radial-gradient(60%_70%_at_50%_100%,color-mix(in_oklab,var(--primary)_22%,transparent),transparent)]" />
-          <Sun turning className="absolute left-1/2 top-[max(31.5rem,calc(17svh+24rem))] size-[max(44rem,min(92vw,64rem))] -translate-x-1/2" />
-          <div className="relative mx-auto flex w-full max-w-5xl flex-col items-center px-5 pt-32 text-center sm:px-8 sm:pt-[17svh]">
-            <h1 className="max-w-[13ch] text-[clamp(2.5rem,7.6vw,6rem)] leading-none">Your day at SRM, in order</h1>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-pretty text-muted-foreground">
-              Classes, exam dates, past papers, notes and tasks for SRMIST Kattankulathur students.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Button size="lg" asChild>
-                <Link href={start}>{user ? "Open Cadence" : "Get started"}</Link>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <Link href="/study">Browse the library</Link>
-              </Button>
+        <section className="relative overflow-hidden pt-20">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 px-5 sm:px-8 lg:min-h-[calc(100svh-5rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto] lg:gap-x-12">
+            <div aria-hidden className="relative h-[19rem] sm:h-[30rem] lg:order-2 lg:h-auto">
+              <Sun turning clay className="absolute top-1/2 left-1/2 size-[21rem] -translate-1/2 sm:size-[32rem] lg:left-0 lg:size-[46rem] lg:translate-x-0 lg:-translate-y-1/2" />
+              <Sticker word="Day order" color="violet" className="absolute right-0 bottom-0 hidden lg:inline-flex lg:size-40">
+                <span className="num text-5xl">{live?.day_order ?? <CalendarDays className="size-12" />}</span>
+              </Sticker>
+            </div>
+            <div className="relative self-center pt-6 lg:py-16">
+              <h1 className="text-[clamp(3.25rem,15.5vw,8.25rem)] leading-[0.92] lg:text-[clamp(5rem,9vw,8.5rem)]">
+                Your day at <em>SRM,</em> in order
+              </h1>
+              <p className="mt-6 max-w-md text-lg leading-relaxed text-pretty text-muted-foreground">
+                Classes, exam dates, past papers, notes and tasks for SRMIST Kattankulathur students.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button size="lg" asChild>
+                  <Link href={start}>{user ? "Open Cadence" : "Get started"}</Link>
+                </Button>
+                <Button size="lg" variant="outline" asChild>
+                  <Link href="/study">Browse the library</Link>
+                </Button>
+              </div>
+            </div>
+            <div className="mt-12 min-h-20 lg:order-3 lg:col-span-2 lg:mt-0">
+              {facts.length > 0 && <Stats items={facts.map((f) => ({ label: f.label, value: <NumberTicker value={f.value} /> }))} />}
             </div>
           </div>
+
+          <div className="mx-auto flex max-w-sm items-end justify-between px-5 pt-12 pb-24 lg:hidden">
+            <Sticker word="Study" color="green">
+              <BookOpen className="size-11" />
+            </Sticker>
+            <LooseArrow className="translate-y-9" />
+            <Sticker word="Day order" color="violet">
+              <span className="num text-5xl">{live?.day_order ?? <CalendarDays className="size-11" />}</span>
+            </Sticker>
+          </div>
+          <div className="hidden h-24 lg:block" />
+          <a href="#more" aria-label="See what it does" className="absolute bottom-0 left-1/2 flex h-14 w-56 -translate-x-1/2 items-end justify-center text-black">
+            <svg aria-hidden viewBox="0 0 224 56" className="absolute inset-0 size-full">
+              <path fill="#fff" d="M0 56C48 56 58 6 112 6s64 50 112 50z" />
+            </svg>
+            <ChevronsDown aria-hidden className="relative mb-2.5 size-6" />
+          </a>
         </section>
 
-        {facts.length > 0 && (
-          <section aria-label="Cadence right now" className="relative bg-background">
-            <dl className="mx-auto grid max-w-7xl grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
-              {facts.map((f, i) => (
-                <div key={f.label} className={cn("flex flex-col-reverse justify-end px-5 py-8 sm:px-8 sm:py-12", i % 2 === 1 && "border-l border-foreground/[0.07]", i === 2 && "lg:border-l", i > 1 && "border-t border-foreground/[0.07] lg:border-t-0")}>
-                  <dt className="mt-2 text-sm text-muted-foreground">{f.label}</dt>
-                  <dd className="num text-4xl sm:text-6xl">
-                    <NumberTicker value={f.value} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-
-        <div className="mx-auto flex max-w-7xl flex-col gap-24 px-5 py-24 sm:gap-36 sm:px-8 sm:py-36">
-          <Feature title="See the whole day at once" text="Each class sits where the sun will be when it starts. Cadence knows the day order, your batch and your room.">
+        <div id="more" className="sheet scroll-mt-0 rounded-b-[2.5rem] sm:rounded-b-[4rem]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-24 px-5 py-20 sm:gap-36 sm:px-8 sm:py-36">
+          <Feature title={<>See the <em>whole</em> day at once</>} text="Each class sits where the sun will be when it starts. Cadence knows the day order, your batch and your room.">
+            <div className="night rounded-3xl bg-background px-4 pt-10 pb-12 text-foreground sm:px-10 sm:pt-14 sm:pb-16">
             <DayArc classes={EXAMPLE_DAY} now={EXAMPLE_NOW}>
               <p className="text-sm text-muted-foreground">Ends in 35 min</p>
               <p className="mt-1 font-display text-xl font-bold sm:text-2xl">Database Management Systems</p>
             </DayArc>
+            </div>
           </Feature>
 
-          <Feature flip title="One person adds the exam, the whole class has it" text="Your class rep enters each internal exam once. It lands in every classmate's calendar with the room and the syllabus.">
-            <div className="grid grid-cols-2 gap-3">
+          <Feature flip title={<>One person adds the exam, the <em>whole class</em> has it</>} text="Your class rep enters each internal exam once. It lands in every classmate's calendar with the room and the syllabus.">
+            <div className="night grid grid-cols-2 gap-3 text-foreground">
               <ExamPicture days={4} subject="Operating Systems" detail="CT2, Mon, 10 Aug" className="lit col-span-2" />
               <ExamPicture days={6} subject="Artificial Intelligence" detail="CT2, Wed, 12 Aug" className="tint" />
               <ExamPicture days={9} subject="Design and Analysis of Algorithms" detail="CT2, Sat, 15 Aug" className="tint" />
             </div>
           </Feature>
 
-          <Feature title="Ask, and it looks it up" text="Cadence reads your timetable, the SRM calendar, the library and the web, then shows where the answer came from.">
+          <Feature title={<>Ask, and it <em>looks it up</em></>} text="Cadence reads your timetable, the SRM calendar, the library and the web, then shows where the answer came from.">
             <ul className="flex flex-col items-end gap-3">
-              {["When are the semester results coming?", "How many classes can I miss?", "Find DBMS unit 3 notes"].map((q) => (
-                <li key={q}>
+              {["When are the semester results coming?", "How many classes can I miss?", "Find DBMS unit 3 notes"].map((q, i) => (
+                <li key={q} data-section={["ask", "today", "meet"][i]}>
                   <Link href={`/assistant?q=${encodeURIComponent(q)}`} className="press block rounded-3xl rounded-br-md bg-primary px-6 py-4 text-primary-foreground sm:text-lg">
                     {q}
                   </Link>
@@ -139,12 +155,13 @@ export default function LandingPage() {
             </ul>
           </Feature>
         </div>
+        </div>
 
         {library && (
-          <section aria-label="Subjects in the library" className="border-y border-border py-6">
+          <section aria-label="Subjects in the library" className="py-16 sm:py-24">
             <Marquee pauseOnHover repeat={2} className="[--duration:90s] [--gap:3rem]">
               {library.subjects.filter((s) => s.name.length < 34).slice(0, 24).map((s) => (
-                <Link key={s.slug} href={`/study?subject=${s.slug}`} style={hue(s.name)} className="flex min-h-11 items-center font-display text-3xl font-bold whitespace-nowrap text-hue sm:text-5xl">
+                <Link key={s.slug} href={`/study?subject=${s.slug}`} style={hue(s.name)} className="flex min-h-11 items-center font-display text-4xl font-bold tracking-tight whitespace-nowrap text-hue sm:text-6xl">
                   {s.name}
                 </Link>
               ))}
@@ -153,7 +170,7 @@ export default function LandingPage() {
         )}
       </main>
 
-      <footer className="mx-auto max-w-7xl px-5 pt-20 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 sm:pt-32">
+      <footer className="mx-auto max-w-7xl px-5 pt-10 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 sm:pt-16">
         <Wordmark className="h-auto w-full" />
         <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-sm text-muted-foreground">
           <p>Not an official SRMIST site.</p>
@@ -170,11 +187,11 @@ export default function LandingPage() {
   );
 }
 
-function Feature({ title, text, flip = false, children }: { title: string; text: string; flip?: boolean; children: React.ReactNode }) {
+function Feature({ title, text, flip = false, children }: { title: React.ReactNode; text: string; flip?: boolean; children: React.ReactNode }) {
   return (
     <section className="grid grid-cols-1 items-center gap-10 md:grid-cols-2 md:gap-16">
       <div className={cn(flip && "md:order-2")}>
-        <h2 className="text-3xl sm:text-4xl lg:text-5xl">{title}</h2>
+        <h2 className="text-[2.5rem] sm:text-6xl">{title}</h2>
         <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">{text}</p>
       </div>
       <div>{children}</div>

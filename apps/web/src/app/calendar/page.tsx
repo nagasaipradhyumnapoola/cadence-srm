@@ -60,7 +60,7 @@ interface Entry {
   session?: DerivedClassSession;
 }
 
-const COLOR: Record<Kind, string> = { exam: "var(--danger)", class: "#b9b4d6", event: "var(--accent)", meeting: "var(--success)", task: "var(--warning)" };
+const COLOR: Record<Kind, string> = { exam: "var(--danger)", class: "#8f8dff", event: "var(--accent)", meeting: "var(--success)", task: "var(--warning)" };
 const KIND_NAME: Record<Kind, string> = { exam: "Exam", class: "Class", event: "Event", meeting: "Meeting", task: "Task" };
 
 const pad = (n: number) => String(n).padStart(2, "0");

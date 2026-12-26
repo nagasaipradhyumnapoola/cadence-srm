@@ -6,12 +6,12 @@ import { cn } from "@/lib/utils"
 import { Toggle as TogglePrimitive } from "radix-ui"
 
 const toggleVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent text-sm whitespace-nowrap text-muted-foreground transition-[background-color,border-color,color,transform] duration-150 ease-(--ease-out) hover:text-foreground active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-(--primary-soft) data-[state=on]:text-(--primary-ink) [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent text-sm whitespace-nowrap text-muted-foreground transition-[background-color,border-color,color,transform] duration-150 ease-(--ease-out) hover:text-foreground active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default: "bg-muted",
-        outline: "bg-foreground/[0.07] hover:bg-foreground/[0.12]",
+        outline: "border-foreground/25 hover:border-foreground/60",
       },
       size: {
         default: "h-11 min-w-11 px-4.5",

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import { Sticker } from "@/components/poster";
 import { Sun, Wordmark } from "@/components/brand";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, ArrowLeft, CalendarDays } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Input } from "@/components/ui";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -64,8 +65,11 @@ export default function AuthPage() {
 
   return (
     <main className="grid grid-cols-1 min-h-dvh lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden border-r border-border lg:block">
-        <Sun turning className="absolute top-1/2 -left-[22vw] size-[62vw] -translate-y-1/2" />
+      <div className="relative hidden overflow-hidden bg-(--violet) lg:block">
+        <Sun turning clay className="absolute top-1/2 -left-[22vw] size-[62vw] -translate-y-1/2" />
+        <Sticker word="Cadence" color="green" className="absolute right-10 bottom-10 size-40">
+          <CalendarDays className="size-12" />
+        </Sticker>
       </div>
 
       <div className="flex min-w-0 flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10 sm:px-10">
@@ -75,7 +79,7 @@ export default function AuthPage() {
         </Link>
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
-          <h1 className="text-3xl min-[340px]:text-4xl sm:text-5xl">{mode === "signin" ? "Welcome back" : "Join Cadence"}</h1>
+          <h1 className="text-[clamp(2.75rem,14vw,5rem)]">{mode === "signin" ? <>Welcome <em>back</em></> : <>Join <em>Cadence</em></>}</h1>
           <p className="mt-4 leading-relaxed text-muted-foreground">
             {mode === "signin" ? "Your day is the same on your phone, laptop and the web." : "Make an account, then bring in your timetable from SRM."}
           </p>
@@ -89,10 +93,10 @@ export default function AuthPage() {
               setMode(next as typeof mode);
               setError(null);
             }}
-            className="mt-8 rounded-full bg-muted p-1"
+            className="mt-8 rounded-full border border-foreground/30 p-1"
           >
-            <ToggleGroupItem value="signin" className="flex-1">Sign in</ToggleGroupItem>
-            <ToggleGroupItem value="signup" className="flex-1">Create account</ToggleGroupItem>
+            <ToggleGroupItem value="signin" className="flex-1 border-transparent bg-transparent">Sign in</ToggleGroupItem>
+            <ToggleGroupItem value="signup" className="flex-1 border-transparent bg-transparent">Create account</ToggleGroupItem>
           </ToggleGroup>
 
           <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-5">

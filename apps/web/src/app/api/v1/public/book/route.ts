@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PublicBookingSchema } from "@cadence/shared";
-import { createAnonSupabase } from "@/lib/supabase/server";
+import { sendBookingMail } from "@/lib/email";
+import { createRequestSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const supabase = createAnonSupabase();
+  // Signed-in students keep the booking in their own account; everyone else books as a guest.
+  const supabase = await createRequestSupabase(req);
   const { data, error } = await supabase.rpc("book_public_meeting", {
     p_handle: parsed.data.handle,
     p_slug: parsed.data.slug,
@@ -30,7 +32,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
   if (!data || data.error) {
-    return NextResponse.json({ error: data?.error || "Unable to book slot" }, { status: 409 });
+    return NextResponse.json({ error: data?.error?.replace(" \u2014 ", ". ") || "Unable to book slot" }, { status: 409 });
   }
-  return NextResponse.json(data, { status: 201 });
+  const emailed = await sendBookingMail({
+    to: parsed.data.guest_email || "",
+    kind: data.status === "pending" ? "requested" : "booked",
+    title: data.title,
+    hostName: data.host_name,
+    startsAt: data.starts_at,
+    endsAt: data.ends_at,
+    location: data.location,
+    manageUrl: data.manage_token ? `${new URL(req.url).origin}/m/${data.manage_token}` : null,
+  });
+  return NextResponse.json({ ...data, emailed }, { status: 201 });
 }

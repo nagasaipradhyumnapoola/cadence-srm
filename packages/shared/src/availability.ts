@@ -65,6 +65,8 @@ export interface ComputeSlotsInput {
   rules: AvailabilityRuleInput[];
   busyBlocks: ExistingBusyBlock[];
   requireAcademicVerification?: boolean;
+  /** This one date differs from the weekly hours: "off", or open only between two times. */
+  dayOverride?: "off" | { start_time: string; end_time: string } | null;
   calendarOverride?: CalendarDayRecord[];
   slotOverride?: BatchSlotTemplate[];
 }
@@ -135,6 +137,7 @@ export function computeDailySlots(input: ComputeSlotsInput): {
     rules,
     busyBlocks,
     requireAcademicVerification = false,
+    dayOverride = null,
     calendarOverride,
     slotOverride,
   } = input;
@@ -149,7 +152,8 @@ export function computeDailySlots(input: ComputeSlotsInput): {
       : "verified";
 
   const activeRules = rules.filter((r) => r.is_active !== false && r.day_of_week === dow);
-  const preferredWindows = activeRules.filter((r) => r.rule_kind === "preferred");
+  const preferredWindows: Array<{ start_time: string; end_time: string }> =
+    dayOverride && dayOverride !== "off" ? [dayOverride] : activeRules.filter((r) => r.rule_kind === "preferred");
   const blockingRules = activeRules.filter((r) => r.rule_kind !== "preferred");
 
   const busyTimeline: TimeInterval[] = [];
@@ -186,7 +190,9 @@ export function computeDailySlots(input: ComputeSlotsInput): {
   }
 
   const effectiveWindows =
-    preferredWindows.length > 0
+    dayOverride === "off"
+      ? []
+      : preferredWindows.length > 0
       ? preferredWindows.map((w) => ({
           startMs: istDateTimeToMs(dateIso, w.start_time),
           endMs: istDateTimeToMs(dateIso, w.end_time),

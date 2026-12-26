@@ -4,12 +4,12 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-sm font-medium whitespace-nowrap transition-[background-color,border-color,color,opacity,transform] duration-200 ease-(--ease-out) select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-']):not([class*='h-'])]:size-4",
+  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,opacity,transform] duration-200 ease-(--ease-out) select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-']):not([class*='h-'])]:size-4",
   {
     variants: {
       variant: {
         default: "sunlit font-semibold text-primary-foreground hover:brightness-108",
-        outline: "bg-foreground/[0.08] text-foreground hover:bg-foreground/[0.14] aria-expanded:bg-foreground/[0.14]",
+        outline: "border-foreground/40 text-foreground hover:border-foreground hover:bg-foreground/[0.08] aria-expanded:border-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-(--primary-soft)",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         destructive: "bg-destructive font-semibold text-primary-foreground hover:bg-destructive/85",

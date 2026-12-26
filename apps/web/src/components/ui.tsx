@@ -3,7 +3,7 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { Sun } from "@/components/brand";
+import { Stats, Sticker, type Stat } from "@/components/poster";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -106,7 +106,7 @@ export function Chips<T extends string>({
       aria-label={label}
       value={value}
       onValueChange={(next) => next && onChange(next as T)}
-      className={cn("no-scrollbar -mx-4 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0", className)}
+      className={cn("no-scrollbar -mx-5 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:px-0", className)}
     >
       {options.map((o) => (
         <ToggleGroupItem key={o.value} value={o.value}>
@@ -122,9 +122,9 @@ export function EmptyState({ icon, title, description, action }: { icon: React.R
     <Empty>
       <EmptyHeader>
         <EmptyMedia className="relative">
-          {/* The icon sits on the face of the sun. */}
-          <Sun className="size-28" />
-          <span className="absolute inset-0 flex items-center justify-center text-primary-foreground [&_svg]:size-7">{icon}</span>
+          <Sticker word="Cadence" className="size-36 [&>svg:last-child]:size-10">
+            {icon}
+          </Sticker>
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
@@ -134,15 +134,29 @@ export function EmptyState({ icon, title, description, action }: { icon: React.R
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
+/** "Booking links" is written with its last word slanted. Longer titles, such as subject names, stay plain. */
+export function Title({ text }: { text: string }) {
+  const words = text.split(" ");
+  if (words.length !== 2) return text;
+  return (
+    <>
+      {words[0]} <em>{words[1]}</em>
+    </>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions, stats }: { title: string; subtitle?: string; actions?: React.ReactNode; stats?: Stat[] }) {
   const long = title.length > 26;
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 sm:mb-9">
+    <div className="mb-10 sm:mb-16">
+    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
       <div className="min-w-0">
-        <h1 className={cn("break-words", long ? "text-2xl sm:text-4xl" : "text-[2rem] sm:text-5xl")}>{title}</h1>
-        {subtitle && <p className="mt-3 max-w-2xl leading-relaxed text-muted-foreground">{subtitle}</p>}
+        <h1 className={cn("break-words", long ? "text-[2rem] sm:text-6xl" : "text-[clamp(2.625rem,13vw,6rem)]")}><Title text={title} /></h1>
+        {subtitle && <p className="mt-4 max-w-xl text-pretty leading-relaxed sm:text-lg text-muted-foreground">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+    {stats && stats.length > 0 && <Stats items={stats} className="mt-8 sm:mt-10" />}
     </div>
   );
 }
@@ -166,10 +180,10 @@ export function Section({
 }) {
   return (
     <section className={className}>
-      <div className="mb-3 flex min-h-10 items-center justify-between gap-4">
-        <h2 className="min-w-0 text-xl break-words sm:text-[1.375rem]">
+      <div className="mb-4 flex min-h-11 items-center justify-between gap-4">
+        <h2 className="min-w-0 text-[1.75rem] break-words sm:text-4xl">
           {title}
-          {count !== undefined && <span className="ml-2.5 font-sans text-base font-normal text-muted-foreground">{count}</span>}
+          {count !== undefined && <span className="ml-2.5 font-sans text-base font-light italic">{count}</span>}
         </h2>
         {href && (
           <Link href={href} aria-label={`See all: ${title}`} className="flex h-11 shrink-0 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">

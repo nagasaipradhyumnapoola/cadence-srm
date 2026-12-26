@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { computeDailySlots, findMutualFreeSlots, getTodayIsoIST, type AvailabilityRuleInput, type ExistingBusyBlock } from "@cadence/shared";
+import { dayOverride, loadBookingContext } from "@/lib/booking";
 import { createRequestSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   const dayStart = `${dateIso}T00:00:00+05:30`;
   const dayEnd = `${dateIso}T23:59:59+05:30`;
 
-  const [profRes, enrRes, rulesRes, mtgRes, peRes] = await Promise.all([
+  const [profRes, enrRes, rulesRes, mtgRes, peRes, dateRes] = await Promise.all([
     supabase.from("profiles").select("batch").eq("id", uid).maybeSingle(),
     supabase.from("student_enrollments").select("*").eq("user_id", uid).eq("is_active", true),
     supabase.from("availability_rules").select("*").eq("user_id", uid).eq("is_active", true),
@@ -39,6 +40,8 @@ export async function GET(req: Request) {
       .eq("is_protected", true)
       .gte("ends_at", dayStart)
       .lte("starts_at", dayEnd),
+    // Missing on a database without the booking update, which reads as no special dates.
+    supabase.from("availability_dates").select("date,kind,start_time,end_time").eq("user_id", uid).eq("date", dateIso),
   ]);
 
   const busyBlocks: ExistingBusyBlock[] = [
@@ -82,6 +85,7 @@ export async function GET(req: Request) {
     })),
     rules,
     busyBlocks,
+    dayOverride: dayOverride(dateRes.data ?? [], dateIso),
     requireAcademicVerification: true,
   });
 
@@ -106,34 +110,14 @@ export async function POST(req: Request) {
   }
 
   const supabase = await createRequestSupabase(req);
-  const dayStart = `${dateIso}T00:00:00+05:30`;
-  const dayEnd = `${dateIso}T23:59:59+05:30`;
-
-  const contexts = await Promise.all(
-    handles.map((handle) =>
-      supabase.rpc("get_public_booking_context", {
-        p_handle: handle,
-        p_range_start: dayStart,
-        p_range_end: dayEnd,
-      })
-    )
-  );
+  const contexts = await Promise.all(handles.map((handle) => loadBookingContext(supabase, { handle, from: dateIso, to: dateIso }).catch(() => null)));
 
   const perPerson = [];
   const summary = [];
 
   for (let i = 0; i < handles.length; i++) {
-    const ctx = contexts[i].data as
-      | {
-          error?: string;
-          profile?: { full_name: string; handle: string };
-          busy_intervals?: Array<{ starts_at: string; ends_at: string; reason_kind: string }>;
-          availability_rules?: AvailabilityRuleInput[];
-          academic_timetable_connected?: boolean;
-          classes_included?: boolean;
-        }
-      | null;
-    if (!ctx || ctx.error) {
+    const ctx = contexts[i];
+    if (!ctx) {
       summary.push({ handle: handles[i], found: false });
       continue;
     }
@@ -147,6 +131,7 @@ export async function POST(req: Request) {
         ends_at: b.ends_at,
         reason: "meeting",
       })),
+      dayOverride: dayOverride(ctx.date_overrides, dateIso),
       // Until the database returns class hours, teaching hours stay "unknown" instead of looking free.
       requireAcademicVerification: !(ctx.academic_timetable_connected && ctx.classes_included),
     });

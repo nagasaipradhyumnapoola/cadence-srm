@@ -11,7 +11,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card rounded-2xl border border-transparent bg-card p-5 sm:p-6 text-card-foreground",
+        "group/card rounded-2xl border border-transparent bg-card p-6 sm:p-7 text-card-foreground",
         className
       )}
       {...props}
