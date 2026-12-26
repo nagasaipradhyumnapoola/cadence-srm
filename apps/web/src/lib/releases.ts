@@ -7,12 +7,12 @@ export interface Release {
   sha256: string;
 }
 
-const FILES = "https://github.com/nagasaipradhyumnapoola/cadence-srm-releases/releases/download/v1.2.1";
+const FILES = "https://github.com/nagasaipradhyumnapoola/cadence-srm-releases/releases/download/v1.3.0";
 
 /** The newest apps this version of the site knows about. The database can offer a newer one, never an older one. */
 export const NEWEST: Release[] = [
-  { platform: "android-apk", version: "1.2.1", filename: "Cadence-SRM-v1.2.1.apk", download_url: `${FILES}/Cadence-SRM-v1.2.1.apk`, size_bytes: 4564451, sha256: "94ac4a9f8d781e01455685f8c9e5208eed4d8cfb7ade53f3d6865759a2c657c4" },
-  { platform: "windows-exe", version: "1.2.1", filename: "Cadence-Desktop-v1.2.1.exe", download_url: `${FILES}/Cadence-Desktop-v1.2.1.exe`, size_bytes: 8366592, sha256: "b273f2a02d5009834d79641e869603206d600a75afd763aa194f3c9c6d2c67d8" },
+  { platform: "android-apk", version: "1.3.0", filename: "Cadence-SRM-v1.3.0.apk", download_url: `${FILES}/Cadence-SRM-v1.3.0.apk`, size_bytes: 4914730, sha256: "641fe4788226615959aebcbfd13985a71f9a64b4379c4f90be53914072f2ed6a" },
+  { platform: "windows-exe", version: "1.3.0", filename: "Cadence-Desktop-v1.3.0.exe", download_url: `${FILES}/Cadence-Desktop-v1.3.0.exe`, size_bytes: 13808640, sha256: "33c2bca840f535e520c6bb574d18df35405aedf2a9182f4eea2c39947db39da0" },
 ];
 
 export function isNewer(a: string, b: string): boolean {

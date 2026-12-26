@@ -17,9 +17,9 @@ export async function POST(req: Request) {
 
   const [profRes, enrRes, recRes, rulesRes, mtgRes, peRes] = await Promise.all([
     supabase.from("profiles").select("batch,semester,department,specialization").eq("id", uid).maybeSingle(),
-    supabase.from("student_enrollments").select("*").eq("user_id", uid).eq("is_active", true),
-    supabase.from("student_academic_records").select("*").eq("user_id", uid),
-    supabase.from("availability_rules").select("*").eq("user_id", uid).eq("is_active", true),
+    supabase.from("student_enrollments").select("course_code,course_title,slot_label,term").eq("user_id", uid).eq("is_active", true),
+    supabase.from("student_academic_records").select("record_type,course_code,title,metric_value,metric_max,percentage").eq("user_id", uid),
+    supabase.from("availability_rules").select("day_of_week,start_time,end_time,rule_kind").eq("user_id", uid).eq("is_active", true),
     supabase
       .from("meetings")
       .select("starts_at,ends_at,title")

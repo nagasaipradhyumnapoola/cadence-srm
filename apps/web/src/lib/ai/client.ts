@@ -34,13 +34,18 @@ export interface LlmConfig {
   isLocalOnly: boolean;
   /** Sent with every request to this provider. */
   extra?: Record<string, unknown>;
+  /** Words the model may use to think before it answers. They count towards its limit. */
+  thinkingTokens?: number;
 }
 
-/** Online providers that need nothing but a key. Reasoning is kept short so an answer fits in the time a page waits. */
+/**
+ * Online providers that need nothing but a key. OpenRouter may only pick companies that do not keep what students ask.
+ * Reasoning is kept short so an answer fits in the time a page waits.
+ */
 const PROVIDERS = {
-  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash", fallbackModel: "gemini-3.5-flash-lite", extra: { reasoning_effort: "low" } },
-  groq: { baseUrl: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b", fallbackModel: "openai/gpt-oss-20b", extra: { reasoning_effort: "low" } },
-  openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "openrouter/free", fallbackModel: "openrouter/free", extra: undefined },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash", fallbackModel: "gemini-3.5-flash-lite", thinkingTokens: 1500, extra: { reasoning_effort: "low" } },
+  groq: { baseUrl: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b", fallbackModel: "openai/gpt-oss-20b", thinkingTokens: 1500, extra: { reasoning_effort: "low" } },
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "openrouter/free", fallbackModel: "openrouter/free", thinkingTokens: 1500, extra: { provider: { data_collection: "deny" } } },
 } as const;
 
 /** Which provider a key belongs to, by the way it starts. */
@@ -171,8 +176,7 @@ export async function callLlmWithTools(params: {
         body: JSON.stringify({
           model: useModel,
           messages: history,
-          // Models that think first count those words too.
-          max_tokens: (params.maxTokens ?? 700) + (cfg.extra ? 1500 : 0),
+                    max_tokens: (params.maxTokens ?? 700) + (cfg.thinkingTokens ?? 0),
           temperature: params.temperature ?? 0.2,
           ...cfg.extra,
           ...(withTools ? { tools: params.tools, tool_choice: "auto" } : {}),

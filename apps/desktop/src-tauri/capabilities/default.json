@@ -1,7 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window shows the web app and needs no extra access",
+  "description": "The site may tell this app which notices to show, and nothing else",
   "windows": ["main"],
-  "permissions": []
+  "local": false,
+  "remote": { "urls": ["https://web-mrud.vercel.app/*"] },
+  "permissions": ["allow-device-message"]
 }

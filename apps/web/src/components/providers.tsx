@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { clearSyncedRows } from "@/lib/clear-rows";
+import { linkDevice, unlinkDevice } from "@/lib/device";
 import { toast as notify } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -90,7 +91,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       setLoadingAuth(false);
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      // Later, because the library must finish signing out before it takes another call.
+      if (event === "SIGNED_OUT") setTimeout(() => void unlinkDevice(supabase), 0);
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
@@ -140,6 +143,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       void supabase.removeChannel(channel);
     };
   }, [supabase, user, fetchUnread, fetchProfile, toast]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void linkDevice(supabase, userId);
+  }, [supabase, userId]);
 
   const refreshProfile = useCallback(async () => {
     if (user) await fetchProfile(user.id);

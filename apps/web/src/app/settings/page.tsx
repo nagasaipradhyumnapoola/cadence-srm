@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Unlink, Upload } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/components/providers";
+import { DeviceNotices } from "@/components/device-notices";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { formatIstDateTime } from "@/lib/utils";
@@ -225,6 +226,7 @@ function Settings() {
               </div>
             )}
           </Card>
+          <DeviceNotices />
         </div>
       </div>
     </>

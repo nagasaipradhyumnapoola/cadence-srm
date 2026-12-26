@@ -1,49 +1,123 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Sticker } from "@/components/poster";
 import { Sun, Wordmark } from "@/components/brand";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, ArrowRight, ArrowLeft, CalendarDays } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, createEmailLinkClient } from "@/lib/supabase/client";
 import { Button, Input } from "@/components/ui";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApp } from "@/components/providers";
+
+type Mode = "signin" | "signup" | "forgot" | "newpass";
+
+/** Emails always lead back to the site they were asked from. */
+const backHere = () => `${window.location.origin}/auth`;
+
+function plain(err: { code?: string; message: string }): string {
+  switch (err.code) {
+    case "invalid_credentials":
+      return "Wrong email or password.";
+    case "email_not_confirmed":
+      return "Confirm your email first. Open the link we sent you.";
+    case "user_already_exists":
+      return "This email already has an account. Sign in instead.";
+    case "same_password":
+      return "That is your old password. Choose a new one.";
+    case "over_email_send_rate_limit":
+      return "Too many emails were sent just now. Try again in an hour.";
+    case "email_address_not_authorized":
+      return "We cannot send email to this address yet.";
+    default:
+      return err.message;
+  }
+}
 
 export default function AuthPage() {
   const router = useRouter();
   const { toast } = useApp();
   const supabase = createClient();
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<Mode>("signin");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+
+  // Someone came back from a link in an email.
+  useEffect(() => {
+    const link = new URLSearchParams(window.location.hash.slice(1) || window.location.search.slice(1));
+    const access_token = link.get("access_token");
+    const refresh_token = link.get("refresh_token");
+    const refused = link.has("error_code") || link.has("error_description");
+    if (!refused && (!access_token || !refresh_token)) return;
+    // The link signs people in, so it must not stay in the address or the history.
+    window.history.replaceState(null, "", "/auth");
+    if (refused) {
+      setError("This link was already used or is too old. Sign in, or ask for a new one.");
+      return;
+    }
+    void createClient().auth.setSession({ access_token: access_token!, refresh_token: refresh_token! }).then(({ error: err }) => {
+      if (err) setError("This link was already used or is too old. Sign in, or ask for a new one.");
+      else if (link.get("type") === "recovery") setMode("newpass");
+      else {
+        toast("Email confirmed", "success", "Next, bring in your courses and timetable.");
+        router.push("/connect");
+      }
+    });
+  }, [router, toast]);
+
+  async function sendAgain() {
+    setBusy(true);
+    const { error: err } = await createEmailLinkClient().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: backHere() } });
+    setBusy(false);
+    setUnconfirmed(false);
+    setError(err ? plain(err) : null);
+    if (!err) toast("Link sent", "success", "Open it on any phone or computer.");
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setUnconfirmed(false);
     setBusy(true);
     try {
-      if (mode === "signup") {
-        const { data, error: err } = await supabase.auth.signUp({
+      if (mode === "forgot") {
+        const { error: err } = await createEmailLinkClient().auth.resetPasswordForEmail(email.trim(), { redirectTo: backHere() });
+        if (err) setError(plain(err));
+        else {
+          toast("Check your email", "info", "If this address has an account, a link is on its way.");
+          setMode("signin");
+        }
+      } else if (mode === "newpass") {
+        const { error: err } = await supabase.auth.updateUser({ password });
+        if (err) setError(plain(err));
+        else {
+          toast("Password changed", "success");
+          router.push("/today");
+        }
+      } else if (mode === "signup") {
+        const { data, error: err } = await createEmailLinkClient().auth.signUp({
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo: backHere(),
             data: { full_name: fullName.trim() || email.split("@")[0] },
           },
         });
         if (err) {
-          setError(err.message);
+          setError(plain(err));
         } else if (data.session) {
+          await supabase.auth.setSession(data.session);
           toast("Welcome to Cadence", "success", "Next, bring in your courses and timetable.");
           router.push("/connect");
         } else {
-          toast("Account created", "info", "Check your email to confirm, then sign in.");
+          toast("Account created", "info", "Open the link in your email. It signs you in.");
           setMode("signin");
         }
       } else {
@@ -52,7 +126,8 @@ export default function AuthPage() {
           password,
         });
         if (err) {
-          setError(err.message);
+          setError(plain(err));
+          setUnconfirmed(err.code === "email_not_confirmed");
         } else {
           toast("Signed in", "success");
           router.push("/today");
@@ -79,25 +154,31 @@ export default function AuthPage() {
         </Link>
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
-          <h1 className="text-[clamp(2.5rem,min(13vw,10dvh),4.5rem)]">{mode === "signin" ? <>Welcome <em>back</em></> : <>Join <em>Cadence</em></>}</h1>
+          <h1 className="text-[clamp(2.5rem,min(13vw,10dvh),4.5rem)]">{mode === "signin" ? <>Welcome <em>back</em></> : mode === "signup" ? <>Join <em>Cadence</em></> : <>New <em>password</em></>}</h1>
           <p className="mt-4 leading-relaxed text-muted-foreground">
-            {mode === "signin" ? "Your day is the same on your phone, laptop and the web." : "Make an account, then bring in your timetable from SRM."}
+            {mode === "signin"
+              ? "Your day is the same on your phone, laptop and the web."
+              : mode === "signup"
+                ? "Make an account, then bring in your timetable from SRM."
+                : mode === "forgot"
+                  ? "We email you a link. It opens on any phone or computer."
+                  : "Choose the password you want to use from now on."}
           </p>
 
-          <ToggleGroup
+          {(mode === "signin" || mode === "signup") && <ToggleGroup
             type="single"
             aria-label="Sign in or create an account"
             value={mode}
             onValueChange={(next) => {
               if (!next) return;
-              setMode(next as typeof mode);
+              setMode(next as Mode);
               setError(null);
             }}
             className="mt-8 rounded-full border border-foreground/30 p-1"
           >
             <ToggleGroupItem value="signin" className="flex-1 border-transparent bg-transparent">Sign in</ToggleGroupItem>
             <ToggleGroupItem value="signup" className="flex-1 border-transparent bg-transparent">Create account</ToggleGroupItem>
-          </ToggleGroup>
+          </ToggleGroup>}
 
           <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-5">
             {mode === "signup" && (
@@ -106,13 +187,13 @@ export default function AuthPage() {
                 <Input id="full-name" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
               </div>
             )}
-            <div>
+            {mode !== "newpass" && <div>
               <label htmlFor="email" className="mb-2 block text-sm text-muted-foreground">Email</label>
               <Input id="email" type="email" required autoComplete="email" placeholder="you@srmist.edu.in" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div>
+            </div>}
+            {mode !== "forgot" && <div>
               <label htmlFor="password" className="mb-2 block text-sm text-muted-foreground">
-                {mode === "signup" ? "Password, 6 characters or more" : "Password"}
+                {mode === "signin" ? "Password" : "Password, 6 characters or more"}
               </label>
               <div className="relative">
                 <Input
@@ -120,7 +201,7 @@ export default function AuthPage() {
                   type={showPw ? "text" : "password"}
                   required
                   minLength={6}
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pr-13"
@@ -129,17 +210,30 @@ export default function AuthPage() {
                   {showPw ? <EyeOff /> : <Eye />}
                 </Button>
               </div>
-            </div>
+            </div>}
 
             {error && (
               <p role="alert" className="rounded-xl bg-destructive/12 px-4 py-3 text-sm leading-relaxed text-destructive">
                 {error}
               </p>
             )}
+            {unconfirmed && <Button variant="outline" disabled={busy} onClick={() => void sendAgain()}>Send the link again</Button>}
 
             <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
-              {busy ? "One moment" : mode === "signin" ? "Sign in" : "Create account"}
+              {busy ? "One moment" : { signin: "Sign in", signup: "Create account", forgot: "Email me a link", newpass: "Save password" }[mode]}
             </Button>
+            {(mode === "signin" || mode === "forgot") && (
+              <Button
+                variant="ghost"
+                className="self-center"
+                onClick={() => {
+                  setMode(mode === "signin" ? "forgot" : "signin");
+                  setError(null);
+                }}
+              >
+                {mode === "signin" ? "Forgot password?" : "Back to sign in"}
+              </Button>
+            )}
           </form>
         </div>
       </div>
