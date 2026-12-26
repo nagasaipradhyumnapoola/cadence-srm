@@ -13,6 +13,8 @@ create table if not exists private.notice_devices (
   created_at timestamptz not null default now(),
   checked_at timestamptz not null default now()
 );
+-- The sign-in the key came from. When that ends, for example with a new password, so does the key.
+alter table private.notice_devices add column if not exists session_id uuid;
 create index if not exists notice_devices_user_idx on private.notice_devices (user_id, checked_at desc);
 revoke all on private.notice_devices from public, anon, authenticated;
 
@@ -65,15 +67,21 @@ set search_path = ''
 as $$
 declare
   v_user uuid := auth.uid();
+  v_session uuid := nullif(auth.jwt() ->> 'session_id', '')::uuid;
 begin
+  -- A token still reads as valid for a while after its sign-in ended, so ask for the sign-in itself.
+  if not exists (select 1 from auth.sessions where id = v_session and user_id = v_user) then
+    return false;
+  end if;
   if v_user is null or p_key is null or p_key !~ '^[0-9a-f]{64}$' or p_platform is null or p_platform not in ('android', 'windows') then
     return false;
   end if;
-  insert into private.notice_devices as d (user_id, key_hash, platform)
-  values (v_user, sha256(convert_to(p_key, 'UTF8')), p_platform)
+  insert into private.notice_devices as d (user_id, key_hash, platform, session_id)
+  values (v_user, sha256(convert_to(p_key, 'UTF8')), p_platform, v_session)
   on conflict (key_hash) do update
     set user_id = excluded.user_id, platform = excluded.platform, linked_at = now(), seen_until = now(), given = '{}', checked_at = now()
     where d.user_id <> excluded.user_id or d.checked_at <= now() - interval '60 days';
+  update private.notice_devices set session_id = v_session where key_hash = sha256(convert_to(p_key, 'UTF8')) and session_id is distinct from v_session;
   -- Old phones drop off by themselves.
   delete from private.notice_devices where user_id = v_user and id not in (
     select id from private.notice_devices where user_id = v_user order by checked_at desc, created_at desc limit 10
@@ -153,8 +161,10 @@ declare
   v_until timestamptz;
   v_ids uuid[];
 begin
-  select * into v_device from private.notice_devices
-  where key_hash = sha256(convert_to(coalesce(p_key, ''), 'UTF8')) and checked_at > now() - interval '60 days' for update;
+  select d.* into v_device from private.notice_devices d
+  where d.key_hash = sha256(convert_to(coalesce(p_key, ''), 'UTF8')) and d.checked_at > now() - interval '60 days'
+    and exists (select 1 from auth.sessions s where s.id = d.session_id and s.user_id = d.user_id)
+  for update of d;
   if v_device.id is null then
     return jsonb_build_object('known', false, 'items', '[]'::jsonb);
   end if;
