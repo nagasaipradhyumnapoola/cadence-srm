@@ -7,7 +7,11 @@ alter table public.meetings
   add column if not exists manage_token text not null default replace(gen_random_uuid()::text, '-', ''),
   add column if not exists guest_user_id uuid references auth.users(id) on delete set null,
   add column if not exists cancelled_by text check (cancelled_by in ('host', 'guest')),
-  add column if not exists no_show boolean not null default false;
+  add column if not exists no_show boolean not null default false,
+  -- How we may email the guest: 'full' to a signed-in guest's own confirmed address, 'plain' (fixed words only) to an
+  -- address someone typed, null for never. Only the booking functions set these two.
+  add column if not exists guest_mail text check (guest_mail in ('plain', 'full')),
+  add column if not exists guest_mails integer not null default 0;
 create unique index if not exists meetings_manage_token_idx on public.meetings (manage_token);
 create index if not exists meetings_guest_user_idx on public.meetings (guest_user_id, starts_at) where guest_user_id is not null;
 
@@ -86,7 +90,7 @@ begin
   if p_et.daily_limit is not null then
     select count(*) into v_count
     from public.meetings m
-    where m.event_type_id = p_et.id and m.status in ('pending', 'confirmed') and m.id is distinct from p_ignore
+    where m.event_type_id = p_et.id and m.host_id = p_et.owner_id and m.status in ('pending', 'confirmed') and m.id is distinct from p_ignore
       and (m.starts_at at time zone 'Asia/Kolkata')::date = v_day;
     if v_count >= p_et.daily_limit then
       return 'Daily booking limit reached for this event type';
@@ -96,7 +100,7 @@ begin
   if p_et.kind = 'group' then
     select count(*) into v_count
     from public.meetings m
-    where m.event_type_id = p_et.id and m.starts_at = p_starts_at and m.status in ('pending', 'confirmed') and m.id is distinct from p_ignore;
+    where m.event_type_id = p_et.id and m.host_id = p_et.owner_id and m.starts_at = p_starts_at and m.status in ('pending', 'confirmed') and m.id is distinct from p_ignore;
     if v_count >= p_et.max_attendees then
       return 'All seats for this time are taken';
     end if;
@@ -191,7 +195,7 @@ begin
     into v_seats
     from (
       select m.starts_at, count(*)::int as n from public.meetings m
-      where m.event_type_id = v_et.id and m.status in ('pending', 'confirmed') and m.id is distinct from v_managed.id
+      where m.event_type_id = v_et.id and m.host_id = v_user and m.status in ('pending', 'confirmed') and m.id is distinct from v_managed.id
         and m.ends_at > p_range_start and m.starts_at < v_end
       group by m.starts_at
     ) s
@@ -212,7 +216,7 @@ begin
     select coalesce(jsonb_agg(d.day), '[]'::jsonb) into v_full
     from (
       select (m.starts_at at time zone 'Asia/Kolkata')::date as day from public.meetings m
-      where m.event_type_id = v_et.id and m.status in ('pending', 'confirmed') and m.id is distinct from v_managed.id
+      where m.event_type_id = v_et.id and m.host_id = v_user and m.status in ('pending', 'confirmed') and m.id is distinct from v_managed.id
         and m.ends_at > p_range_start and m.starts_at < v_end
       group by 1 having count(*) >= v_et.daily_limit
     ) d;
@@ -264,6 +268,7 @@ declare
   v_answer text;
   v_name text := left(trim(coalesce(p_guest_name, '')), 120);
   v_email text := nullif(lower(trim(coalesce(p_guest_email, ''))), '');
+  v_mail text;
 begin
   if length(v_name) < 2 then
     return jsonb_build_object('error', 'Guest name is required');
@@ -311,16 +316,26 @@ begin
     return jsonb_build_object('error', v_problem);
   end if;
 
+  -- A stranger can type anyone's address here, so one address gets few emails a day and one host causes few.
+  if v_email is not null
+    and (select count(*) from public.meetings m where lower(m.guest_email) = v_email and m.guest_mail is not null and m.created_at > now() - interval '1 day') < 5
+    and (select count(*) from public.meetings m where m.host_id = v_host.id and m.guest_mail is not null and m.created_at > now() - interval '1 day') < 40
+  then
+    v_mail := case when exists (
+      select 1 from auth.users u where u.id = auth.uid() and lower(u.email) = v_email and u.email_confirmed_at is not null
+    ) then 'full' else 'plain' end;
+  end if;
+
   begin
     insert into public.meetings (
       event_type_id, host_id, title, description, location, meeting_kind,
       status, starts_at, ends_at, max_attendees, guest_name, guest_email,
-      invitee_answers, source_link_token, guest_user_id
+      invitee_answers, source_link_token, guest_user_id, guest_mail, guest_mails
     ) values (
       v_et.id, v_host.id, v_et.title || ' · ' || v_name, v_et.description,
       v_et.location_value, v_et.kind, case when v_et.requires_approval then 'pending' else 'confirmed' end,
       p_starts_at, p_starts_at + make_interval(mins => v_et.duration_minutes),
-      v_et.max_attendees, v_name, v_email, v_answers, p_token, nullif(auth.uid(), v_host.id)
+      v_et.max_attendees, v_name, v_email, v_answers, p_token, nullif(auth.uid(), v_host.id), v_mail, case when v_mail is null then 0 else 1 end
     ) returning * into v_meeting;
   exception when exclusion_violation then
     return jsonb_build_object('error', 'Someone else just booked that time. Please pick another.');
@@ -368,7 +383,8 @@ begin
     'host_name', v_host.full_name,
     'starts_at', v_meeting.starts_at,
     'ends_at', v_meeting.ends_at,
-    'location', v_et.location_value
+    'location', v_et.location_value,
+    'guest_mail', v_meeting.guest_mail
   );
 end;
 $$;
@@ -506,10 +522,24 @@ begin
   if current_user in ('anon', 'authenticated') then
     if tg_op = 'INSERT' then
       new.guest_user_id := null;
+      new.guest_mail := null;
+      new.guest_mails := 0;
       new.manage_token := replace(gen_random_uuid()::text, '-', '');
     else
       new.guest_user_id := old.guest_user_id;
       new.manage_token := old.manage_token;
+      new.guest_mail := old.guest_mail;
+      new.guest_mails := old.guest_mails;
+      -- The address the guest gave is the one that gets the emails.
+      if old.guest_mail is not null then
+        new.guest_email := old.guest_email;
+      end if;
+    end if;
+    -- Someone else's meeting type would eat into their seats and daily limit.
+    if new.event_type_id is not null and not exists (
+      select 1 from public.event_types et where et.id = new.event_type_id and et.owner_id = new.host_id
+    ) then
+      raise exception 'This meeting type is not yours' using errcode = '42501';
     end if;
   end if;
   return new;
@@ -518,6 +548,20 @@ $$;
 drop trigger if exists meetings_guard_guest on public.meetings;
 create trigger meetings_guard_guest before insert or update on public.meetings
   for each row execute function private.guard_meeting_guest();
+
+-- Asked before the host's change is emailed: how the guest may be written to, or null. Counts each email.
+create or replace function public.take_guest_mail(p_meeting uuid)
+returns text
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.meetings set guest_mails = guest_mails + 1
+  where id = p_meeting and host_id = auth.uid() and guest_mail is not null and guest_mails < 6
+  returning guest_mail;
+$$;
+revoke execute on function public.take_guest_mail(uuid) from PUBLIC, anon;
+grant execute on function public.take_guest_mail(uuid) to authenticated;
 
 -- Tells a guest who has an account when the host answers, moves or cancels.
 create or replace function private.tell_guest()

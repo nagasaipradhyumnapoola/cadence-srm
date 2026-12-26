@@ -53,10 +53,16 @@ describe("openDays", () => {
 });
 
 describe("booking messages", () => {
-  const mail = { to: "g@example.test", title: "Doubt\r\nBcc: x@example.test", hostName: "Asha", startsAt: "2027-01-05T04:30:00Z", endsAt: "2027-01-05T05:00:00Z", location: "Library", manageUrl: "https://example.test/m/abc" };
+  const mail = { plain: false, to: "g@example.test", title: "Doubt\r\nBcc: x@example.test", hostName: "Asha", startsAt: "2027-01-05T04:30:00Z", endsAt: "2027-01-05T05:00:00Z", location: "Library", manageUrl: "https://example.test/m/abc" };
 
   it("keeps the subject on one line", () => {
     expect(bookingMailText({ ...mail, kind: "booked" }).subject).toBe("Booked: Doubt Bcc: x@example.test with Asha");
+  });
+
+  it("sends only our own words to an address nobody confirmed", () => {
+    const { subject, text } = bookingMailText({ ...mail, plain: true, kind: "cancelled", title: "Win at evil.example", hostName: "Bank", location: "evil.example", reason: "evil.example" });
+    expect(subject + text).not.toMatch(/evil|Bank/);
+    expect(text).toContain("/m/abc");
   });
 
   it("gives the change link only while the meeting is on", () => {

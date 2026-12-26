@@ -34,7 +34,8 @@ export async function POST(req: Request) {
   if (!data || data.error) {
     return NextResponse.json({ error: data?.error?.replace(" \u2014 ", ". ") || "Unable to book slot" }, { status: 409 });
   }
-  const emailed = await sendBookingMail({
+  const emailed = Boolean(data.guest_mail) && await sendBookingMail({
+    plain: data.guest_mail !== "full",
     to: parsed.data.guest_email || "",
     kind: data.status === "pending" ? "requested" : "booked",
     title: data.title,
@@ -44,5 +45,7 @@ export async function POST(req: Request) {
     location: data.location,
     manageUrl: data.manage_token ? `${new URL(req.url).origin}/m/${data.manage_token}` : null,
   });
-  return NextResponse.json({ ...data, emailed }, { status: 201 });
+  // How we may email the guest is our own business.
+  const { guest_mail: _mail, ...booking } = data;
+  return NextResponse.json({ ...booking, emailed }, { status: 201 });
 }

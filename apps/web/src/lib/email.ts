@@ -5,6 +5,8 @@ export const emailIsOn = () => Boolean(process.env.RESEND_API_KEY && process.env
 
 export interface BookingMail {
   to: string;
+  /** The address was typed by someone and never confirmed, so only our own fixed words may go to it. */
+  plain: boolean;
   kind: "booked" | "requested" | "confirmed" | "declined" | "cancelled" | "moved";
   title: string;
   hostName: string;
@@ -30,6 +32,12 @@ export function bookingMailText(mail: BookingMail): { subject: string; text: str
   const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(mail.startsAt));
   const on = mail.kind !== "declined" && mail.kind !== "cancelled";
   const [subject, line] = LEAD[mail.kind];
+  if (mail.plain) {
+    return {
+      subject: `${subject}: your meeting on ${when}`,
+      text: [line, "", `${when}, India time`, mail.manageUrl ? `\nSee the details: ${mail.manageUrl}` : null, "\nSomeone gave this address when booking on Cadence. If it was not you, ignore this email."].filter((x) => x !== null).join("\n"),
+    };
+  }
   const title = oneLine(mail.title);
   const host = oneLine(mail.hostName);
   return {

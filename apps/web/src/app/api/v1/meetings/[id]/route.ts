@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { sendBookingMail, type BookingMail } from "@/lib/email";
+import { emailIsOn, sendBookingMail, type BookingMail } from "@/lib/email";
 import { createRequestSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -50,11 +50,15 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   }
 
   let emailed = false;
-  if (change.action !== "no_show" && after.guest_email && Date.parse(before.starts_at) > Date.now()) {
+  const mayMail = emailIsOn() && change.action !== "no_show" && after.guest_email && Date.parse(before.starts_at) > Date.now();
+  // Only guests who booked themselves get emails, a few per meeting. The database decides and counts.
+  const { data: how } = mayMail ? await supabase.rpc("take_guest_mail", { p_meeting: id }) : { data: null };
+  if (change.action !== "no_show" && how) {
     const { data: host } = await supabase.from("profiles").select("full_name").eq("id", auth.user.id).maybeSingle();
     const kind: BookingMail["kind"] = ({ confirm: "confirmed", decline: "declined", cancel: "cancelled", move: "moved" } as const)[change.action];
     emailed = await sendBookingMail({
       to: after.guest_email,
+      plain: how !== "full",
       kind,
       title: String(after.title).split(" · ")[0],
       hostName: host?.full_name || "your host",
