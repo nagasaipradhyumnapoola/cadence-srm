@@ -18,19 +18,27 @@
 
 ## Contents
 
+- [Why Cadence](#why-cadence)
 - [What it does](#what-it-does)
 - [Pictures](#pictures)
 - [Get the apps](#get-the-apps)
-- [Start using it](#start-using-it)
+- [Start in five steps](#start-in-five-steps)
 - [How it works](#how-it-works)
-- [The three AI agents](#the-three-ai-agents)
-- [Run it on your computer](#run-it-on-your-computer)
-- [Settings](#settings)
-- [Put it online](#put-it-online)
-- [Addresses the server answers](#addresses-the-server-answers)
+- [The three AI helpers](#the-three-ai-helpers)
 - [Privacy and safety](#privacy-and-safety)
 - [Known limits](#known-limits)
+- [Questions people ask](#questions-people-ask)
+- [For developers](#for-developers)
+- [Team](#team)
 - [Credits](#credits)
+
+## Why Cadence
+
+A student's day at SRM is spread over many places. Class times are on one site, exam dates are in a chat group, notes are in someone's drive, and SRM's day orders decide which classes are on.
+
+Cadence puts all of it on one screen. You bring your timetable in by copying a page from SRM's site and pasting it once. Then it knows your day.
+
+It is free, and you can use the study library, the calendar, the events and Ask without an account.
 
 ## What it does
 
@@ -72,7 +80,7 @@ On a phone:
 | **Android** | [`Cadence-SRM-v1.3.0.apk`](https://web-mrud.vercel.app/files/Cadence-SRM-v1.3.0.apk) | Android 8 or newer |
 | **Windows** | [`Cadence-Desktop-v1.3.0.exe`](https://web-mrud.vercel.app/files/Cadence-Desktop-v1.3.0.exe) | 64-bit Windows 10 or 11 |
 
-Both are also on the [Downloads page](https://web-mrud.vercel.app/downloads), and in this repository's [releases](https://github.com/nagasaipradhyumnapoola/cadence-srm/releases).
+Both are also on the [Downloads page](https://web-mrud.vercel.app/downloads).
 
 - **Android:** open the file and allow your browser to install apps when asked. Install over the old version to keep your sign-in.
 - **Windows:** open the file. Windows may say the publisher is unknown, because the file is not signed.
@@ -82,7 +90,7 @@ Both apps show the live site, so new features arrive without a new download. A n
 
 **Notifications:** sign in inside the app, then turn them on in **Settings**. The Android app checks about every 15 minutes, also when it is closed. The Windows app checks about every 2 minutes while it runs, also from the tray.
 
-## Start using it
+## Start in five steps
 
 1. Open [web-mrud.vercel.app](https://web-mrud.vercel.app) and create an account. Confirm it from the email you get.
 2. Go to **Connect SRM**. Sign in on SRM's own site, copy the page, and paste it into Cadence. Timetable, attendance, marks, exam timetable and results each have their own page.
@@ -111,101 +119,25 @@ flowchart LR
 | `apps/desktop` | The Windows app: Tauri 2 and Rust |
 | `apps/mobile` | An earlier Expo version of the phone app, not released |
 | `packages/shared` | Rules used everywhere: SRM calendar, day orders, free times, reading SRM pages, reading typed tasks |
-| `supabase/migrations` | The database, step by step. `supabase/seed` holds the calendar, curriculum and rooms |
+| `supabase` | The database, step by step, with the SRM calendar, curriculum and rooms |
 | `scripts` | Tools that build the study library and the SRM data |
-| `docs` | Notes on the data and earlier checks |
+| `docs` | The project report, and notes for people who work on Cadence |
 
 The database refuses two bookings at the same time by itself, so two guests can never take the same slot. Every table has row level security, so a student can only read their own rows and what was shared with them.
 
-## The three AI agents
+For the full story in simple words, read the [project report (PDF)](docs/Cadence-Project-Report.pdf).
 
-| Agent | Job |
+## The three AI helpers
+
+| Helper | Job |
 |---|---|
 | **Ask** | Answers questions using the SRM calendar, library, events and web search, and links to what it used. Results dates and other news are searched live. |
 | **Events** | Searches the web for coming events, reads the pages, and keeps an event only when its page backs up the name, date and place. One search serves everyone for 12 hours. |
 | **Study plan** | For signed-in students. Looks at your courses, attendance and free hours, and suggests study times that do not clash. |
 
-**Which AI:** with no key set, Cadence uses free public models (OVHcloud first, then Kilo Gateway). They need no account but allow few questions. Adding one key from Gemini, Groq or OpenRouter raises the limit.
+The AI models are free, public ones, so they allow only so many questions a day.
 
 Some free models may learn from what they are sent. Those never receive a student's own records. When no other model is free, Cadence answers questions about your records itself, without any AI.
-
-## Run it on your computer
-
-You need [Node.js](https://nodejs.org) 20 or newer.
-
-```bash
-git clone https://github.com/nagasaipradhyumnapoola/cadence-srm.git
-cd cadence-srm
-npm install
-npm run dev
-```
-
-Then open the address it prints, normally <http://localhost:3000>.
-
-> [!IMPORTANT]
-> Without your own Supabase settings, your copy uses the **live** database. Accounts and bookings you make there are real.
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Starts the site for development |
-| `npm test` | Runs the unit tests |
-| `npm run typecheck` | Checks the types |
-| `npm run build` | Builds the site for release |
-
-**Your own database:** make a [Supabase](https://supabase.com) project, run the files in `supabase/migrations` in order, then the numbered files in `supabase/seed`. Put the project's address and publishable key in `apps/web/.env.local`.
-
-**Windows app:** with [Rust](https://rustup.rs) and the Tauri command line tool (`cargo install tauri-cli`), run `cargo tauri build` in `apps/desktop/src-tauri`.
-
-**Android app:** with JDK 17, the Android SDK and Gradle 8, run `gradle assembleRelease` in `apps/android`. It is signed with the key in your home folder, `.android/debug.keystore`. An update must be signed with the same key as the version before it, or phones refuse it. Keep a private copy of that file, and never put it in this repository.
-
-## Settings
-
-Every setting is optional. For a local copy, put them in `apps/web/.env.local`. For the live site, type them in Vercel under **Settings, Environment Variables**, then redeploy. [`.env.example`](.env.example) lists them all with notes.
-
-| Name | Turns on |
-|---|---|
-| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Booking emails to guests. Use an [app password](https://myaccount.google.com/apppasswords), not your normal one |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Your own database instead of the live one |
-| `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPENROUTER_API_KEY` | More questions a day in Ask. One is enough |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Your own AI server, such as FreeLLM. The live site needs an `https` address |
-| `TAVILY_API_KEY` or `BRAVE_SEARCH_API_KEY` | More web searches a day |
-| `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` | The daily background job. The second one opens the whole database, so keep it only in Vercel |
-
-> [!CAUTION]
-> Never put real values in `.env.example` or any other file that goes to GitHub. A test fails if you do.
-
-## Put it online
-
-The live site is the Vercel project **web-mrud**, and its root folder is `apps/web`. Every push to `main` puts a new version online within a few minutes.
-
-**A new app version:** put the new files in `apps/web/public/files`, change the version, sizes and checksums in `apps/web/src/lib/releases.ts`, and push. A test fails if a file and its details do not match.
-
-For sign-up and password emails, set these in Supabase:
-
-1. **Authentication, URL Configuration:** the site address, with `/auth` as an allowed redirect.
-2. **Authentication, SMTP:** your own mail server. The built-in one only writes to members of your Supabase team.
-
-To see whether everything is connected, open [`/api/v1/health`](https://web-mrud.vercel.app/api/v1/health). It reports the database, the AI, email and the past papers service.
-
-## Addresses the server answers
-
-All of these start with `/api/v1`.
-
-| Address | Use |
-|---|---|
-| `GET /health` | Whether each part is connected |
-| `GET /today`, `GET /calendar` | Day orders, holidays and the signed-in student's day |
-| `GET /library`, `GET /library/file` | Search the study library and open a file |
-| `GET /academics/catalog`, `/helper`, `/pyq` | Curriculum, study links and past papers |
-| `POST /academia/import` | Save what was read from pasted SRM pages |
-| `GET, POST /availability` | Free times and weekly hours |
-| `GET /public/booking/{name}`, `POST /public/book` | What a guest sees, and booking a time |
-| `PATCH /meetings/{id}`, `GET /meetings/{id}/ics` | Change a meeting, or get its calendar file |
-| `POST /agents/rag` | Ask |
-| `GET, POST /agents/event-discovery` | Events |
-| `POST /agents/academic-intelligence` | Study plan |
-| `GET /device/notices` | New notices for the phone and Windows apps |
-| `GET /releases` | The newest app versions |
 
 ## Privacy and safety
 
@@ -222,6 +154,42 @@ All of these start with `/api/v1`.
 - Library files belong to the people who shared them, so a link can stop working.
 - The SRM calendar covers July 2026 to June 2027. Always check important dates on SRM's own site.
 - There are no payments, no two-way Google Calendar sync and no automatic reminder emails.
+
+## Questions people ask
+
+**Is it free?** Yes.
+
+**Do I need an account?** Only for your own things: courses, notes, tasks, class exams and booking links.
+
+**Do I have to give my SRM password?** No. Never type it into Cadence. You sign in on SRM's own site and paste a page.
+
+**Is this an official SRM app?** No. It is a student project.
+
+**Does it work on an iPhone?** Yes, in the browser. Notifications outside the page need the Android or Windows app.
+
+**Can I trust the dates?** The calendar comes from SRM's published one, and class exams come from your class rep. Always check important dates on SRM's own site.
+
+## For developers
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+```bash
+git clone https://github.com/nagasaipradhyumnapoola/cadence-srm.git
+cd cadence-srm
+npm install
+npm run dev
+```
+
+Then open the address it prints, normally <http://localhost:3000>. `npm test` runs the tests, and `npm run typecheck` checks the types.
+
+> [!IMPORTANT]
+> Without your own Supabase settings, your copy uses the **live** database. Accounts and bookings you make there are real.
+
+Your own database, the settings, building the two apps, putting a site online and the list of server addresses are in [docs/MAINTAINING.md](docs/MAINTAINING.md).
+
+## Team
+
+Cadence is made by **Naga Sai Pradhyumna Poola** and **Harshit Agarwal**.
 
 ## Credits
 
