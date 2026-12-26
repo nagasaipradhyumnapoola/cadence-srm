@@ -67,7 +67,7 @@ export function DeviceNotices() {
         ) : (
           <Button variant="outline" disabled={busy} onClick={() => void test()}>{busy ? "Sending" : "Send a test"}</Button>
         )}
-        {user && <Button variant="ghost" disabled={busy} onClick={() => void allOff()}>Lost a phone? Turn off everywhere</Button>}
+        {user && <Button variant="ghost" disabled={busy} onClick={() => void allOff()}>Turn off everywhere</Button>}
       </div>
     </Card>
   );
