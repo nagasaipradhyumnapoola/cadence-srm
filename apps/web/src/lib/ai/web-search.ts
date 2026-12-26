@@ -11,6 +11,8 @@ export interface WebResult {
   url: string;
   snippet: string;
   published: string | null;
+  /** Whether SRM itself runs this site. A page that only calls itself official does not. */
+  srm_official: boolean;
 }
 
 export interface WebSearchOutcome {
@@ -77,6 +79,7 @@ function toResults(rows: Array<{ title?: unknown; url?: unknown; snippet?: unkno
       url,
       snippet: plain(row.snippet, size.chars),
       published: row.published ? plain(row.published, 40) : null,
+      srm_official: /(^|\.)srmist\.edu\.in$/i.test(new URL(url).hostname),
     });
   }
   return results.slice(0, size.results);

@@ -37,7 +37,7 @@ describe("web search", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const first = await searchWeb("srm results date one");
-    expect(first.results).toEqual([{ title: "Results & dates", url: "https://srmist.edu.in/a", snippet: "Out xsoon", published: "2026-12-20" }]);
+    expect(first.results).toEqual([{ title: "Results & dates", url: "https://srmist.edu.in/a", snippet: "Out xsoon", published: "2026-12-20", srm_official: true }]);
     await searchWeb("srm results date one");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -57,4 +57,11 @@ describe("web search", () => {
     expect(out.provider).toBe("brave");
     expect(String(fetchMock.mock.calls[0][0])).toContain("api.search.brave.com");
   });
+});
+
+it("calls only SRM's own sites official", async () => {
+  const urls = ["https://www.srmist.edu.in/x", "https://srmist.edu.in.example.com/x", "https://notsrmist.edu.in/x", "https://www.instagram.com/srm"];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ results: urls.map((url) => ({ title: "t", url, content: "c" })) })));
+  expect((await searchWeb("which sites are official")).results.map((r) => r.srm_official)).toEqual([true, false, false, false]);
+  vi.unstubAllGlobals();
 });

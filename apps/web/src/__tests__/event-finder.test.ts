@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ unstable_cache: (run: unknown) => run }));
 import { checkEvents, daysOnly, notOver, sameEvent, saysDate, withFresh } from "@/lib/event-finder";
 
-const page = (title: string, snippet: string, url = "https://a.example/x") => ({ title, snippet, url, published: null });
+const page = (title: string, snippet: string, url = "https://a.example/x") => ({ title, snippet, url, published: null, srm_official: false });
 const today = "2026-12-27";
 const row = { page: 1, title: "MICROHACK'27", organizer: "Easwari Engineering College", starts: "2027-02-25", ends: null, deadline: "2027-01-23", venue: "Easwari Engineering College, Chennai", fee: "free", category: "hackathon", summary: "A hackathon." };
 const good = page("Hackathons", "MICROHACK'27 | Easwari Engineering College, Chennai | 25 February 2027 | free. Registration closes 23 January 2027");
