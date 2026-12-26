@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NEWEST, isNewer, newestReleases } from "@/lib/releases";
 
@@ -15,10 +17,12 @@ describe("releases", () => {
     expect(newestReleases([{ platform: "windows-exe", version: "9.0.0" }]).map((r) => r.version)).toEqual([NEWEST[0].version, "9.0.0"]);
   });
 
-  it("has a real size and checksum for every file", () => {
+  it("offers files that are really there, whole and unchanged", () => {
     for (const r of NEWEST) {
-      expect(r.size_bytes).toBeGreaterThan(1_000_000);
-      expect(r.sha256).toMatch(/^[0-9a-f]{64}$/);
+      const file = readFileSync(`public/files/${r.filename}`);
+      expect(r.download_url.endsWith(`/files/${r.filename}`)).toBe(true);
+      expect(file.length).toBe(r.size_bytes);
+      expect(createHash("sha256").update(file).digest("hex")).toBe(r.sha256);
     }
   });
 });

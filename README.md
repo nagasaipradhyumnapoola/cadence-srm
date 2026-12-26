@@ -11,8 +11,7 @@
 
 <p align="center">
   <a href="https://web-mrud.vercel.app"><b>Open Cadence</b></a> &nbsp;|&nbsp;
-  <a href="https://web-mrud.vercel.app/downloads"><b>Get the apps</b></a> &nbsp;|&nbsp;
-  <a href="https://github.com/nagasaipradhyumnapoola/cadence-srm-releases/releases/latest"><b>Latest release</b></a>
+  <a href="https://web-mrud.vercel.app/downloads"><b>Get the apps</b></a>
 </p>
 
 ![Cadence home page: Your day at SRM, in order](docs/images/home.webp)
@@ -70,14 +69,14 @@ On a phone:
 
 | | File | Needs |
 |---|---|---|
-| **Android** | `Cadence-SRM-v1.3.0.apk` | Android 8 or newer |
-| **Windows** | `Cadence-Desktop-v1.3.0.exe` | 64-bit Windows 10 or 11 |
+| **Android** | [`Cadence-SRM-v1.3.0.apk`](https://web-mrud.vercel.app/files/Cadence-SRM-v1.3.0.apk) | Android 8 or newer |
+| **Windows** | [`Cadence-Desktop-v1.3.0.exe`](https://web-mrud.vercel.app/files/Cadence-Desktop-v1.3.0.exe) | 64-bit Windows 10 or 11 |
 
-Download both from the [Downloads page](https://web-mrud.vercel.app/downloads) or the [public releases repository](https://github.com/nagasaipradhyumnapoola/cadence-srm-releases/releases/latest).
+Both are also on the [Downloads page](https://web-mrud.vercel.app/downloads), and in this repository's [releases](https://github.com/nagasaipradhyumnapoola/cadence-srm/releases).
 
 - **Android:** open the file and allow your browser to install apps when asked. Install over the old version to keep your sign-in.
 - **Windows:** open the file. Windows may say the publisher is unknown, because the file is not signed.
-- Each release has a `SHA256SUMS.txt`, so you can check that a download is complete and unchanged.
+- [`SHA256SUMS.txt`](https://web-mrud.vercel.app/files/SHA256SUMS.txt) lists the checksum of each file, so you can check that a download is complete and unchanged.
 
 Both apps show the live site, so new features arrive without a new download. A new version is only needed when the app itself changes, such as its notifications.
 
@@ -108,8 +107,9 @@ flowchart LR
 | Folder | What is in it |
 |---|---|
 | `apps/web` | The site and its server: Next.js 15, React 19, TypeScript, Tailwind CSS 4 |
+| `apps/android` | The Android app: Java |
 | `apps/desktop` | The Windows app: Tauri 2 and Rust |
-| `apps/mobile` | An Expo version of the phone app. The released APK is a smaller native app, whose source is not in this repository yet |
+| `apps/mobile` | An earlier Expo version of the phone app, not released |
 | `packages/shared` | Rules used everywhere: SRM calendar, day orders, free times, reading SRM pages, reading typed tasks |
 | `supabase/migrations` | The database, step by step. `supabase/seed` holds the calendar, curriculum and rooms |
 | `scripts` | Tools that build the study library and the SRM data |
@@ -156,6 +156,8 @@ Then open the address it prints, normally <http://localhost:3000>.
 
 **Windows app:** with [Rust](https://rustup.rs) and the Tauri command line tool (`cargo install tauri-cli`), run `cargo tauri build` in `apps/desktop/src-tauri`.
 
+**Android app:** with JDK 17, the Android SDK and Gradle 8, run `gradle assembleRelease` in `apps/android`. It is signed with the key in your home folder, `.android/debug.keystore`. An update must be signed with the same key as the version before it, or phones refuse it. Keep a private copy of that file, and never put it in this repository.
+
 ## Settings
 
 Every setting is optional. For a local copy, put them in `apps/web/.env.local`. For the live site, type them in Vercel under **Settings, Environment Variables**, then redeploy. [`.env.example`](.env.example) lists them all with notes.
@@ -175,6 +177,8 @@ Every setting is optional. For a local copy, put them in `apps/web/.env.local`. 
 ## Put it online
 
 The live site is the Vercel project **web-mrud**, and its root folder is `apps/web`. Every push to `main` puts a new version online within a few minutes.
+
+**A new app version:** put the new files in `apps/web/public/files`, change the version, sizes and checksums in `apps/web/src/lib/releases.ts`, and push. A test fails if a file and its details do not match.
 
 For sign-up and password emails, set these in Supabase:
 

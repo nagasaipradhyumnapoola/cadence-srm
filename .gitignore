@@ -18,6 +18,8 @@ apps/mobile/android/local.properties
 *.aab
 *.exe
 *.msi
+# The apps the Downloads page offers
+!apps/web/public/files/*
 *.keystore
 *.jks
 __pycache__/
@@ -28,7 +30,8 @@ academia_snapshot.json
 *.private.json
 .portal_session*
 *.dpapi
-android-native/
+.gradle/
+local.properties
 releases/
 .DS_Store
 Thumbs.db

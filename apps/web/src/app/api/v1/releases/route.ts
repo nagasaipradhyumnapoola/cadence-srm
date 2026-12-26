@@ -12,9 +12,5 @@ export async function GET() {
     .eq("is_latest", true)
     .order("published_at", { ascending: false });
 
-  const repo = process.env.DOWNLOADS_RELEASE_REPO || "nagasaipradhyumnapoola/cadence-srm-releases";
-  return NextResponse.json({
-    releases: newestReleases(data ?? []),
-    releases_repo_url: `https://github.com/${repo}/releases`,
-  });
+  return NextResponse.json({ releases: newestReleases(data ?? []) });
 }

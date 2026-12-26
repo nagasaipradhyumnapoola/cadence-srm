@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   },
   headers: async () => [
     {
+      source: "/files/:name*",
+      headers: [
+        { key: "Content-Disposition", value: "attachment" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+      ],
+    },
+    {
       source: "/api/v1/:path*",
       headers: [
         { key: "Access-Control-Allow-Origin", value: "*" },

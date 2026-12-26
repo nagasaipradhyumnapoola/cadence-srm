@@ -7,7 +7,8 @@ export interface Release {
   sha256: string;
 }
 
-const FILES = "https://github.com/nagasaipradhyumnapoola/cadence-srm-releases/releases/download/v1.3.0";
+/** The files are in `public/files`. The whole address is needed for the code a phone scans. */
+const FILES = "https://web-mrud.vercel.app/files";
 
 /** The newest apps this version of the site knows about. The database can offer a newer one, never an older one. */
 export const NEWEST: Release[] = [

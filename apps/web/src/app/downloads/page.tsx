@@ -24,6 +24,9 @@ const APPS = [
 
 export default function DownloadsPage() {
   const [releases, setReleases] = useState<ReleaseItem[] | null>(null);
+  // The Android app cannot save files itself, so there the phone's browser has to.
+  const [inAndroidApp, setInAndroidApp] = useState(false);
+  useEffect(() => setInAndroidApp(navigator.userAgent.includes("CadenceAndroid")), []);
 
   useEffect(() => {
     fetch("/api/v1/releases")
@@ -66,7 +69,9 @@ export default function DownloadsPage() {
                   </div>
                   <div>
                     <p className="text-sm leading-relaxed text-muted-foreground">{app.steps}</p>
-                    {release ? (
+                    {inAndroidApp ? (
+                      <p className="mt-5 rounded-2xl bg-black px-5 py-4 text-white">Open web-mrud.vercel.app/downloads in your browser to download this file.</p>
+                    ) : release ? (
                       <Button size="lg" variant="outline" className="mt-5 w-full border-black bg-black text-white hover:bg-black/80" asChild>
                         <a href={release.download_url} download>
                           <Download /> {app.button}
