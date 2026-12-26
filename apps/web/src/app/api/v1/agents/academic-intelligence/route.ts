@@ -133,6 +133,7 @@ export async function POST(req: Request) {
       },
     ],
     maxTokens: 280,
+    private: true,
   });
 
   steps.push({

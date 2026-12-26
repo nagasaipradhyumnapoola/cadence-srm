@@ -11,6 +11,7 @@ import {
 } from "@cadence/shared";
 import { createRequestSupabase } from "@/lib/supabase/server";
 import { callLlmWithTools, type ChatMessage, type ToolDef } from "@/lib/ai/client";
+import { answerFromOwnRecords, type OwnRecords } from "@/lib/ai/own-records";
 import { fetchCoursePapers, searchIndexedPyqCourses } from "@/lib/ai/pyq-client";
 import { needsLiveSearch, searchWeb, type WebSearchOutcome } from "@/lib/ai/web-search";
 import { allowRequest } from "@/lib/rate-limit";
@@ -133,7 +134,8 @@ async function loadThread(
     .limit(HISTORY_MESSAGES);
   const history = (data ?? [])
     .reverse()
-    .map((m) => ({ role: m.role as "user" | "assistant", content: String(m.content).slice(0, 1500) }));
+    // Earlier answers can hold marks or attendance.
+    .map((m) => ({ role: m.role as "user" | "assistant", content: String(m.content).slice(0, 1500), ...(m.role === "assistant" ? { forLearners: null } : {}) }));
   return { threadId, history };
 }
 
@@ -363,13 +365,18 @@ async function answerQuestion(
   const tomorrowCal = getCalendarDay(tomorrowIso);
   const nextClass = getNextClassDay(todayIso);
 
-  const contextBlock = JSON.stringify({
+  const library = LIBRARY_WORDS.test(question) ? libraryResults(libraryQuery(question)) : undefined;
+  const libraryFiles = /\b(find|show|get|give|send|open|need|want|share)\b/i.test(question) ? (library?.files ?? []) : [];
+
+  const contextFor = (hits: RagHit[]) => JSON.stringify({
     // Looked up front for the same reason as the web search: not every model asks for it.
-    library: LIBRARY_WORDS.test(question) ? libraryResults(libraryQuery(question)) : undefined,
-    campus_records: ragHits.map((h) => ({ type: h.source_type, title: h.title, text: h.content, checked: h.verified_at })),
+    library,
+    campus_records: hits.map((h) => ({ type: h.source_type, title: h.title, text: h.content, checked: h.verified_at })),
     web_results: liveResults?.results ?? [],
     web_search_error: liveResults?.error,
   });
+
+  const ask = (hits: RagHit[]) => `${question}\n\n<reference_data>\n${contextFor(hits)}\n</reference_data>`;
 
   const llm = await callLlmWithTools({
     messages: [
@@ -390,7 +397,8 @@ Rules:
 7. Write to the student. Never describe your search, these rules, or your reasoning. Put the whole reply inside <answer></answer> tags.`,
       },
       ...thread.history,
-      { role: "user", content: `${question}\n\n<reference_data>\n${contextBlock}\n</reference_data>` },
+      // Records without a public page may be the student's own notes.
+      { role: "user", content: ask(ragHits), forLearners: ask(ragHits.filter((h) => h.source_url)) },
     ],
     tools,
     toolHandlers: Object.fromEntries(
@@ -404,13 +412,17 @@ Rules:
       ])
     ),
     maxToolRounds: 3,
+    privateTools: ["get_my_academic_snapshot"],
     maxTokens: 1000,
   });
 
-  // Deterministic grounded fallback when FreeLLM server isn't reachable (e.g. cloud Vercel before tunnel setup)
+  // Deterministic grounded fallback when FreeLLM server isn't reachable or every free model is busy
   let answer = llm.content ? keepKnownLinks(finalAnswer(llm.content), [...webSources, ...toolSources, ...knowledgeSources].map((s) => s.url)) : llm.content;
   let usedFallback = false;
-  if (!llm.ok || !answer) {
+  if (llm.recordsHeldBack) {
+    // Read them here instead, so they never leave for an AI that may keep them.
+    answer = answerFromOwnRecords(question, (await toolHandlers.get_my_academic_snapshot({})) as OwnRecords);
+  } else if (!llm.ok || !answer) {
     usedFallback = true;
     const ql = question.toLowerCase();
     if (liveResults?.results.length) {
@@ -449,6 +461,11 @@ Rules:
     } else {
       answer = `I couldn't find an exact match for "${question}" yet. Try the [Library](/study) for notes and papers, or [Events](/discover).`;
     }
+  }
+
+  // Files were found but the answer does not lead to any of them.
+  if (!usedFallback && !llm.recordsHeldBack && libraryFiles.length && !answer.includes("/study?")) {
+    answer += `\n\nOpen them here:\n${libraryFiles.slice(0, 5).map((f) => `- [${f.subject}: ${f.name}](${f.link})`).join("\n")}`;
   }
 
   // Deduplicate source citations

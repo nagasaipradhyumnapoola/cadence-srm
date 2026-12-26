@@ -21,6 +21,8 @@ export function keepKnownLinks(text: string, known: Iterable<string | null>): st
     return allowed.has(clean(url)) || (u.protocol === "https:" && OFFICIAL.includes(u.hostname) && u.pathname === "/");
   };
   return text
+    // They also like to put a made-up site in front of a page of this one.
+    .replace(/\]\(https?:\/\/[^/)\s]+(\/study\?subject=[^)\s]+)/g, "]($1")
     .replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, (whole, label: string, url: string) => (ok(url) ? whole : label))
     .replace(/(^|[\s(<])(https?:\/\/[^\s)>\]]+)/g, (whole, before: string, url: string) => {
       const bare = url.replace(/[.,;:!?*]+$/, "");

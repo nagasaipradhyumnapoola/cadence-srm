@@ -192,6 +192,7 @@ function Assistant() {
       />
 
       {messages.length === 0 && !busy ? (
+        <>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {SUGGESTIONS.map((s, i) => (
             <li key={s}>
@@ -201,6 +202,10 @@ function Assistant() {
             </li>
           ))}
         </ul>
+        <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+          Free AI may learn from what you type, so leave out private details.
+        </p>
+        </>
       ) : (
         <div role="log" aria-label="Conversation" className="flex flex-col gap-7">
           {messages.map((m) =>
