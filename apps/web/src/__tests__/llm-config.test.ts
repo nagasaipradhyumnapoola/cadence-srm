@@ -120,6 +120,18 @@ describe("choosing the AI", () => {
     expect(seen[0]!.text).not.toContain("forLearners");
   });
 
+  it("does not pass on what an AI looked up after reading earlier answers", async () => {
+    let first = true;
+    const seen = free((host) => (host.includes("ovh") && first ? ((first = false), Response.json({ choices: [{ message: { role: "assistant", content: "They have 71%", tool_calls: [{ id: "1", type: "function", function: { name: "search", arguments: '{"q":"raise 71%"}' } }] } }] })) : host.includes("ovh") ? busy() : says("ok")));
+    const out = await callLlmWithTools({
+      messages: [{ role: "assistant", content: "You have 71%", forLearners: null }, { role: "user", content: "how do I fix it" }],
+      tools: [{ type: "function", function: { name: "search", description: "", parameters: {} } }],
+      toolHandlers: { search: async () => "tips for 71%" },
+    });
+    expect(out.content).toBe("ok");
+    expect(seen.find((x) => x.host.includes("kilo"))!.text).toBe('[{"role":"user","content":"how do I fix it"}]');
+  });
+
   it("asks an AI that keeps nothing first", () => {
     expect(FREE_ROUTES[0]!.learns).toBeUndefined();
     expect(FREE_ROUTES.filter((r) => r.baseUrl.includes("kilo")).every((r) => r.learns)).toBe(true);

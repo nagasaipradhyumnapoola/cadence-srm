@@ -28,12 +28,15 @@ const WANTS = {
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const classes = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
 
+/** Names come from people, classmates included, so they are shown as plain words and can never be a link. */
+const plain = (text: string) => text.replace(/https?:\/\/\S*/gi, "").replace(/[[\]()*_`<>\\\s]+/g, " ").trim().slice(0, 120);
+
 /** Answers from the student's own records alone, for when no AI that may read them is free. */
 export function answerFromOwnRecords(question: string, own: OwnRecords): string {
   if (!own.signed_in) return "[Sign in](/auth) first, then I can look at your attendance, marks, exams and tasks.";
   const names = new Map((own.enrollments ?? []).map((e) => [e.course_code, e.course_title]));
   const records = own.academic_records ?? [];
-  const called = (r: { course_code: string | null; title: string | null }) => (r.course_code && names.get(r.course_code)) || r.title || r.course_code || "Course";
+  const called = (r: { course_code: string | null; title: string | null }) => plain((r.course_code && names.get(r.course_code)) || r.title || r.course_code || "") || "Course";
 
   const lists = {
     attendance: {
@@ -52,13 +55,13 @@ export function answerFromOwnRecords(question: string, own: OwnRecords): string 
       title: "Your marks",
       lines: records
         .filter((r) => r.record_type !== "attendance" && (r.metric_value !== null || r.grade))
-        .map((r) => `**${called(r)}**${r.title && r.title !== called(r) ? ` ${r.title}` : ""}: ${r.grade ?? `${r.metric_value}${r.metric_max ? ` of ${r.metric_max}` : ""}`}`),
+        .map((r) => `**${called(r)}**${r.title && plain(r.title) !== called(r) ? ` ${plain(r.title)}` : ""}: ${r.grade ? plain(r.grade) : `${r.metric_value}${r.metric_max ? ` of ${r.metric_max}` : ""}`}`),
     },
     exams: {
       title: "Your next exams",
-      lines: (own.class_exams ?? []).map((e) => `**${e.subject}** ${e.exam_name}: ${day(`${e.exam_date}T12:00:00+05:30`)}${e.start_time ? `, ${e.start_time.slice(0, 5)}` : ""}`),
+      lines: (own.class_exams ?? []).map((e) => `**${plain(e.subject)}** ${plain(e.exam_name)}: ${day(`${e.exam_date}T12:00:00+05:30`)}${e.start_time ? `, ${e.start_time.slice(0, 5)}` : ""}`),
     },
-    tasks: { title: "Your open tasks", lines: (own.open_tasks ?? []).map((t) => `${t.title}${t.due_at ? `, due ${day(t.due_at)}` : ""}`) },
+    tasks: { title: "Your open tasks", lines: (own.open_tasks ?? []).map((t) => `${plain(t.title)}${t.due_at ? `, due ${day(t.due_at)}` : ""}`) },
   };
 
   const asked = (Object.keys(WANTS) as Array<keyof typeof WANTS>).filter((k) => WANTS[k].test(question));

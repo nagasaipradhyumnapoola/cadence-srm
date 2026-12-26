@@ -278,7 +278,10 @@ export async function callLlmWithTools(params: {
     }
 
     // Tool calls go back exactly as they came: some models need their thought signature. Other extras are refused by some.
-    history.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
+    // An AI that saw more than a learning one may see can repeat it in what it looks up, so that step stays out as a whole.
+    const sawMore = !(answeredBy as LlmRoute | null)?.learns && history.some((m) => m.forLearners !== undefined && m.forLearners !== m.content);
+    const hidden = sawMore ? { forLearners: null } : {};
+    history.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls, ...hidden });
     const results = await Promise.all(
       msg.tool_calls.map(async (call) => {
         let args: Record<string, unknown> = {};
@@ -306,7 +309,7 @@ export async function callLlmWithTools(params: {
     );
     for (const { call, args, text } of results) {
       toolTrace.push({ name: call.function.name, args, resultPreview: text.slice(0, 260) });
-      history.push({ role: "tool", tool_call_id: call.id, name: call.function.name, content: text.slice(0, 6000) });
+      history.push({ role: "tool", tool_call_id: call.id, name: call.function.name, content: text.slice(0, 6000), ...hidden });
     }
   }
 

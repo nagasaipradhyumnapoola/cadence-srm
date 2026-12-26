@@ -30,6 +30,11 @@ describe("answers without an AI", () => {
     expect(answerFromOwnRecords("what now", { signed_in: true })).toContain("(/connect)");
   });
 
+  it("shows names from other people as words, never as links", () => {
+    const text = answerFromOwnRecords("my exams", { ...own, class_exams: [{ exam_name: "CT2 [Hall ticket](https://evil.example/x)", subject: "**Maths** https://evil.example", exam_date: "2027-01-12", start_time: null }] });
+    expect(text).toBe("Your next exams:\n- **Maths** CT2 Hall ticket: 12 Jan");
+  });
+
   it("keeps a library link when a model puts a made-up site in front", () => {
     expect(keepKnownLinks("[Unit 3](https://cadence.example/study?subject=dbms&open=a1)", [])).toBe("[Unit 3](/study?subject=dbms&open=a1)");
   });
