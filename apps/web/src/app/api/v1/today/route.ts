@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { attendanceOutlook, deriveClassesForDate, getCalendarDay, getTodayIsoIST } from "@cadence/shared";
+import { attendanceOutlook, currentAttendance, currentTermCourses, deriveClassesForDate, getCalendarDay, getTodayIsoIST, semesterState } from "@cadence/shared";
 import { createRequestSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
 
   const uid = auth.user.id;
   const [profile, enrollments, records, pending] = await Promise.all([
-    supabase.from("profiles").select("batch").eq("id", uid).maybeSingle(),
+    supabase.from("profiles").select("batch,semester").eq("id", uid).maybeSingle(),
     supabase.from("student_enrollments").select("course_code,course_title,slot_label,room,term").eq("user_id", uid).eq("is_active", true),
     supabase.from("student_academic_records").select("course_code,title,metric_value,metric_max,percentage").eq("user_id", uid).eq("record_type", "attendance"),
     supabase.from("meetings").select("id", { count: "exact", head: true }).eq("host_id", uid).eq("status", "pending"),
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     if (derived.classes.length) next = { date, day_order: derived.dayOrder, classes: derived.classes };
   }
 
-  const attendance = (records.data ?? []).flatMap((r) => {
+  const attendance = currentAttendance(records.data ?? [], currentTermCourses(courses, today)).flatMap((r) => {
     const present = Number(r.metric_value);
     const conducted = Number(r.metric_max);
     if (!r.metric_max || !Number.isFinite(present) || !Number.isFinite(conducted) || conducted <= 0) return [];
@@ -50,6 +50,7 @@ export async function GET(req: Request) {
     signed_in: true,
     has_courses: courses.length > 0,
     has_batch: Boolean(batch),
+    semester: semesterState(profile.data?.semester, today),
     classes: now.classes,
     next,
     attendance: attendance.sort((a, b) => a.percentage - b.percentage),

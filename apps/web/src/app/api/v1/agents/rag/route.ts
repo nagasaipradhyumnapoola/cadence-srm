@@ -4,13 +4,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   AssistantQuerySchema,
   attendanceOutlook,
+  currentAttendance,
+  currentTermCourses,
   getCalendarDay,
   getNextClassDay,
   getSemesterStartDates,
   getTodayIsoIST,
+  semesterState,
 } from "@cadence/shared";
 import { createRequestSupabase } from "@/lib/supabase/server";
 import { callLlmWithTools, type ChatMessage, type ToolDef } from "@/lib/ai/client";
+import { answerAboutMe, asksAboutMe } from "@/lib/ai/about-me";
 import { answerFromOwnRecords, asksForNews, type OwnRecords } from "@/lib/ai/own-records";
 import { fetchCoursePapers, searchIndexedPyqCourses } from "@/lib/ai/pyq-client";
 import { needsLiveSearch, searchWeb, type WebSearchOutcome } from "@/lib/ai/web-search";
@@ -182,12 +186,15 @@ async function answerQuestion(
     return outcome;
   }
 
-  onStep("Looking through campus records");
+  // The student's own facts are looked up, not guessed at, and never leave for an AI.
+  const about = asksAboutMe(question, todayIso);
+
+  onStep(about ? STEP_LABELS.get_my_academic_snapshot : "Looking through campus records");
   const [ragHits, thread, liveResults] = await Promise.all([
-    searchKnowledge(supabase, question, uid),
+    about ? Promise.resolve<RagHit[]>([]) : searchKnowledge(supabase, question, uid),
     loadThread(supabase, input.threadId, uid),
     // Search up front for time-sensitive questions, since not every model decides to do it.
-    needsLiveSearch(question)
+    !about && needsLiveSearch(question)
       ? runWebSearch(/\bsrm/i.test(question) ? question : `SRMIST ${question}`)
       : Promise.resolve(null),
   ]);
@@ -232,7 +239,7 @@ async function answerQuestion(
       type: "function",
       function: {
         name: "get_my_academic_snapshot",
-        description: "Fetch the signed-in student's own courses, attendance, marks, exam dates set by their class, open tasks, and meetings.",
+        description: "Fetch the signed-in student's own semester, section, batch, courses with faculty and rooms, attendance, marks, exam dates set by their class, open tasks, and meetings.",
         parameters: { type: "object", properties: {} },
       },
     },
@@ -324,17 +331,22 @@ async function answerQuestion(
     },
     get_my_academic_snapshot: async () => {
       if (!uid) return { signed_in: false, note: "Sign in to access private enrollments, attendance, marks, and meetings." };
-      const [enr, rec, mtgs, exams, tasks] = await Promise.all([
-        supabase.from("student_enrollments").select("course_code,course_title,slot_label,room,term").eq("user_id", uid).eq("is_active", true),
+      const [me, enr, rec, mtgs, exams, tasks] = await Promise.all([
+        supabase.from("profiles").select("semester,batch,section,program,department").eq("id", uid).maybeSingle(),
+        supabase.from("student_enrollments").select("course_code,course_title,slot_label,room,term,faculty_name,credits").eq("user_id", uid).eq("is_active", true),
         supabase.from("student_academic_records").select("record_type,course_code,title,metric_value,metric_max,percentage,grade,exam_date,start_time,hall,metadata,verified_at").eq("user_id", uid),
         supabase.from("meetings").select("title,starts_at,ends_at,status").eq("host_id", uid).gte("ends_at", new Date().toISOString()).order("starts_at", { ascending: true }).limit(5),
         supabase.from("class_exams").select("exam_name,subject,course_code,exam_date,start_time,end_time,venue,syllabus").gte("exam_date", todayIso).order("exam_date").limit(20),
         supabase.from("student_tasks").select("title,due_at,course_code,important").eq("user_id", uid).is("done_at", null).order("due_at", { nullsFirst: false }).limit(20),
       ]);
+      const courses = currentTermCourses(enr.data ?? [], todayIso);
+      const attendance = new Set(currentAttendance((rec.data ?? []).filter((r) => r.record_type === "attendance"), courses));
       return {
         signed_in: true,
-        enrollments: enr.data ?? [],
-        academic_records: (rec.data ?? []).map((r) =>
+        profile: me.data,
+        semester_now: semesterState(me.data?.semester, todayIso),
+        enrollments: courses,
+        academic_records: (rec.data ?? []).filter((r) => r.record_type !== "attendance" || attendance.has(r)).map((r) =>
           r.record_type === "attendance" && r.metric_max
             ? { ...r, at_75_percent: attendanceOutlook(Number(r.metric_value), Number(r.metric_max)) }
             : r
@@ -384,7 +396,9 @@ async function answerQuestion(
 
   const ask = (hits: RagHit[]) => `${question}\n\n<reference_data>\n${contextFor(hits)}\n</reference_data>`;
 
-  const llm = await callLlmWithTools({
+  const direct = about ? answerAboutMe(question, about, (await toolHandlers.get_my_academic_snapshot({})) as OwnRecords, todayIso) : null;
+
+  const llm: Awaited<ReturnType<typeof callLlmWithTools>> = direct ? { ok: true, content: direct, tokensUsed: 0, toolTrace: [] } : await callLlmWithTools({
     messages: [
       {
         role: "system",
@@ -424,7 +438,7 @@ Rules:
   });
 
   // Deterministic grounded fallback when FreeLLM server isn't reachable or every free model is busy
-  let answer = llm.content ? keepKnownLinks(finalAnswer(llm.content), [...webSources, ...toolSources, ...knowledgeSources].map((s) => s.url)) : llm.content;
+  let answer = direct ?? (llm.content ? keepKnownLinks(finalAnswer(llm.content), [...webSources, ...toolSources, ...knowledgeSources].map((s) => s.url)) : llm.content);
   let usedFallback = false;
   if (llm.recordsHeldBack) {
     // Read them here instead, so they never leave for an AI that may keep them.
@@ -466,12 +480,13 @@ Rules:
         "Here are the most relevant verified records from Cadence's knowledge base:\n" +
         ragHits.slice(0, 4).map((h) => `- **${h.title}**: ${h.content}`).join("\n");
     } else {
-      answer = `I couldn't find an exact match for "${question}" yet. Try the [Library](/study) for notes and papers, or [Events](/discover).`;
+      answer =
+        "I can't answer that one right now. Try again in a minute, or ask me one of these:\n- What semester am I in?\n- What are my subjects?\n- Who teaches me?\n- What is my attendance?\n- When do classes start?";
     }
   }
 
   // Files were found but the answer does not lead to any of them.
-  if (!usedFallback && !llm.recordsHeldBack && libraryFiles.length && !answer.includes("/study?")) {
+  if (!direct && !usedFallback && !llm.recordsHeldBack && libraryFiles.length && !answer.includes("/study?")) {
     answer += `\n\nOpen them here:\n${libraryFiles.slice(0, 5).map((f) => `- [${f.subject}: ${f.name}](${f.link})`).join("\n")}`;
   }
 
@@ -531,7 +546,7 @@ Rules:
         {
           label: "LLM structured reasoning",
           status: usedFallback ? "warn" : "done",
-          detail: usedFallback ? "Used grounded SQL/RAG fallback (LLM offline)." : `Model: ${llm.model} · ${llm.toolTrace.length} tool call(s).`,
+          detail: direct ? "Answered from the student's own records." : usedFallback ? "Used grounded SQL/RAG fallback (LLM offline)." : `Model: ${llm.model} · ${llm.toolTrace.length} tool call(s).`,
         },
       ],
       input: { question },

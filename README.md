@@ -77,8 +77,8 @@ On a phone:
 
 | | File | Needs |
 |---|---|---|
-| **Android** | [`Cadence-SRM-v1.4.1.apk`](https://web-mrud.vercel.app/files/Cadence-SRM-v1.4.1.apk) | Android 8 or newer |
-| **Windows** | [`Cadence-Desktop-v1.4.1.exe`](https://web-mrud.vercel.app/files/Cadence-Desktop-v1.4.1.exe) | 64-bit Windows 10 or 11 |
+| **Android** | [`Cadence-SRM-v1.4.2.apk`](https://web-mrud.vercel.app/files/Cadence-SRM-v1.4.2.apk) | Android 8 or newer |
+| **Windows** | [`Cadence-Desktop-v1.4.2.exe`](https://web-mrud.vercel.app/files/Cadence-Desktop-v1.4.2.exe) | 64-bit Windows 10 or 11 |
 
 Both are also on the [Downloads page](https://web-mrud.vercel.app/downloads).
 

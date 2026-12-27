@@ -91,6 +91,82 @@ export function currentTermCourses<T extends { term?: string | null }>(courses: 
   return pick ? courses.filter((c) => !c.term || c.term === pick) : courses;
 }
 
+/** One entry per course: SRM lists theory and lab on two rows, each with the full credits. */
+export function onePerCourse<T extends { course_code: string; slot_label?: string | null; room?: string | null; faculty_name?: string | null }>(rows: T[]): T[] {
+  const join = (a: string | null | undefined, b: string | null | undefined) => (!a || !b || a.split(" and ").includes(b) ? a || b : `${a} and ${b}`);
+  const all = new Map<string, T>();
+  for (const row of rows) {
+    const had = all.get(row.course_code);
+    all.set(row.course_code, had ? { ...had, slot_label: join(had.slot_label, row.slot_label), room: join(had.room, row.room), faculty_name: join(had.faculty_name, row.faculty_name) } : row);
+  }
+  return [...all.values()];
+}
+
+/** Attendance for courses being taken now, so last semester's numbers never stand in for this one's. */
+export function currentAttendance<R extends { course_code?: string | null }>(records: R[], current: Array<{ course_code: string }>): R[] {
+  if (!current.length) return records;
+  const codes = new Set(current.map((c) => c.course_code));
+  return records.filter((r) => !r.course_code || codes.has(r.course_code));
+}
+
+const ROMAN = ["I", "II", "III", "IV"];
+
+/** B.Tech dates in the SRM planner for one year of study, such as the last working day. */
+function yearDate(term: string, year: number, event: RegExp): string | null {
+  const day = VERIFIED_CALENDAR.find((d) => {
+    if (d.term !== term || !d.event_title || !event.test(d.event_title)) return false;
+    const years = /B\.?\s*Tech\s*-\s*([IV]+(?:\s*,\s*[IV]+)*)/i.exec(d.event_title)?.[1];
+    return years?.split(",").some((y) => y.trim() === ROMAN[year - 1]) ?? false;
+  });
+  return day?.date ?? null;
+}
+
+export interface SemesterState {
+  /** The semester being studied, or the last one finished during a break. */
+  semester: number;
+  /** "break" is after its last working day and before the next one starts. */
+  phase: "studying" | "break" | "unknown";
+  ended_on: string | null;
+  next: { semester: number; starts_on: string } | null;
+}
+
+/**
+ * Where a student is, from the semester SRM shows and the dates in the SRM planner.
+ * SRM keeps showing the old semester through the holidays, so the number alone is not enough.
+ */
+export function semesterState(saved: number | null | undefined, todayIso: string): SemesterState | null {
+  if (!saved || saved < 1 || saved > 8) return null;
+  const unknown: SemesterState = { semester: saved, phase: "unknown", ended_on: null, next: null };
+  const academicYear = getCalendarDay(todayIso)?.term.slice(0, 7);
+  if (!academicYear) return unknown;
+  const at = (semester: number) => {
+    const term = `${academicYear}-${semester % 2 ? "odd" : "even"}`;
+    const year = Math.ceil(semester / 2);
+    return { starts: yearDate(term, year, /commencement of classes/i), ends: yearDate(term, year, /last working day/i) };
+  };
+  const odd = saved % 2 ? saved : saved - 1;
+  const first = at(odd);
+  const second = at(odd + 1);
+  if (!first.starts || !first.ends || !second.starts || !second.ends || todayIso < first.starts) return unknown;
+  if (todayIso <= first.ends) return { semester: odd, phase: "studying", ended_on: null, next: { semester: odd + 1, starts_on: second.starts } };
+  if (todayIso < second.starts) return { semester: odd, phase: "break", ended_on: first.ends, next: { semester: odd + 1, starts_on: second.starts } };
+  return { semester: odd + 1, phase: todayIso <= second.ends ? "studying" : "break", ended_on: todayIso > second.ends ? second.ends : null, next: null };
+}
+
+/** The semester the listed courses belong to. SRM can still list the old ones after a new semester starts. */
+export function coursesSemester(saved: number | null | undefined, courses: Array<{ term?: string | null }>): number | null {
+  if (!saved) return null;
+  const term = courses.find((c) => c.term)?.term;
+  if (!term || /even/i.test(term) === (saved % 2 === 0)) return saved;
+  return saved % 2 ? saved + 1 : saved - 1;
+}
+
+/** The next first day of classes for a year of study, or for most B.Tech students when the year is not known. */
+export function nextClassesStart(todayIso: string, year = 2): string | null {
+  const terms = [...new Set(VERIFIED_CALENDAR.map((d) => d.term))];
+  return terms.map((t) => yearDate(t, year, /commencement of classes/i)).filter((d): d is string => Boolean(d && d > todayIso)).sort()[0] ?? null;
+}
+
 export function getUpcomingMilestones(fromDateIso: string, limit = 8, overrideRows?: CalendarDayRecord[]): CalendarDayRecord[] {
   const rows = overrideRows ?? VERIFIED_CALENDAR;
   return rows

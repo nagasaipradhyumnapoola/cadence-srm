@@ -49,7 +49,7 @@ To see whether everything is connected, open [`/api/v1/health`](https://web-mrud
 ## How the SRM connection works
 
 1. The app opens `academia.srmist.edu.in` in a browser of its own. Nothing is added to the page and nothing typed there is read.
-2. The app asks SRM for the attendance page. If SRM shows it, the student is signed in. Once SRM's login page is gone, the app covers SRM's site and asks again every 4 seconds. After about 40 seconds without an answer it goes back to Cadence and says why. The app then locks the session (Android Keystore, or Windows data protection), ties it to that Cadence account, and empties that browser.
+2. The app asks SRM for the timetable page. A signed out student gets SRM's login page with answer 200. A signed in student gets the page, or answer 403 when SRM has closed it, which happens between semesters. Closed pages are skipped and what was saved from them stays. Once SRM's login page is gone, the app covers SRM's site and asks again every 4 seconds. After about 40 seconds without an answer it goes back to Cadence and says why. The app then locks the session (Android Keystore, or Windows data protection), ties it to that Cadence account, and empties that browser.
 3. The site asks the app for one page at a time, reads its tables in `packages/shared/src/portal-parser.ts`, and saves them with `POST /academia/import`. The session itself never leaves the app.
 4. It runs after connecting, on **Sync now**, and by itself every 30 minutes while the app is open. Apps read at most 20 pages an hour, one a second.
 

@@ -31,6 +31,7 @@ const PROBLEM: Record<SrmProblem, string> = {
   server: "SRM's site is not answering right now. Try again later.",
   busy: "That was a lot of updates in a short time. Try again in an hour.",
   changed: "SRM's page looks different today and could not be read. You can still copy the page below.",
+  closed: "You are signed in, but SRM is not showing your pages right now. This can happen between semesters. Cadence tries again when you open it.",
   unsupported: "This phone needs a newer Android System WebView. Update it in the Play Store.",
   save: "Your SRM pages were read but not saved. Try again.",
 };
@@ -100,7 +101,7 @@ export function SrmConnect({ onPaste }: { onPaste: () => void }) {
     if (!uid) return;
     const result = connect ? await connectSrm(supabase, uid) : await syncSrm(supabase, uid);
     if (result?.ok) {
-      toast(connect ? "SRM connected" : "Up to date", "success");
+      toast(connect ? "SRM connected" : "Up to date", "success", result.closed.includes("attendance") ? "SRM is not showing attendance and test marks right now. They come in when it does." : undefined);
       await refreshProfile();
       if (connect) return router.push("/today");
     }
@@ -121,6 +122,7 @@ export function SrmConnect({ onPaste }: { onPaste: () => void }) {
   const working = srm.step !== null;
   const problem = srm.result && !srm.result.ok ? srm.result.problem : connection?.sync_status === "needs_reauth" && !srm.connected ? "signed_out" : null;
   const sections = connection?.scope?.sections ?? {};
+  const hidden = srm.result?.ok && srm.result.closed.includes("attendance") ? ["attendance", "marks"] : [];
   const byPhone = !srm.supported && Boolean(connection?.scope?.consented_at) && connection?.sync_status !== "not_connected";
 
   return (
@@ -165,7 +167,7 @@ export function SrmConnect({ onPaste }: { onPaste: () => void }) {
               {KINDS.map(([key, label]) => (
                 <li key={key} className="flex min-h-12 items-center justify-between gap-3 py-2">
                   <span>{label}</span>
-                  <span className="text-right text-sm text-muted-foreground">{!sections[key] ? "Nothing on SRM yet" : formatIstDateTime(sections[key]) === last ? "Up to date" : formatIstDateTime(sections[key])}</span>
+                  <span className="text-right text-sm text-muted-foreground">{hidden.includes(key) ? "Not open on SRM right now" : !sections[key] ? "Nothing on SRM yet" : formatIstDateTime(sections[key]) === last ? "Up to date" : formatIstDateTime(sections[key])}</span>
                 </li>
               ))}
             </ul>

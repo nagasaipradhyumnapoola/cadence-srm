@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, CalendarDays, MapPin } from "lucide-react";
-import { getTodayIsoIST, parseQuickTask, type DerivedClassSession } from "@cadence/shared";
+import { getTodayIsoIST, parseQuickTask, type DerivedClassSession, type SemesterState } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { AttendanceCard, type AttendanceRow } from "@/components/attendance";
 import { Sun } from "@/components/brand";
@@ -28,6 +28,7 @@ interface TodayData {
   title: string | null;
   signed_in: boolean;
   has_courses?: boolean;
+  semester?: SemesterState | null;
   has_batch?: boolean;
   classes?: DerivedClassSession[];
   next?: { date: string; day_order: number | null; classes: DerivedClassSession[] } | null;
@@ -256,8 +257,12 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
   if (!shown.length) {
     return (
       <Card className="p-7 sm:p-10">
-        <h2 className="text-2xl sm:text-3xl">No classes today</h2>
-        <p className="mt-3 text-muted-foreground">Nothing on your timetable in the next two weeks.</p>
+        <h2 className="text-2xl sm:text-3xl">{data.semester?.phase === "break" ? `Semester ${data.semester.semester} is done` : "No classes today"}</h2>
+        <p className="mt-3 text-muted-foreground">
+          {data.semester?.phase === "break" && data.semester.next
+            ? `Semester ${data.semester.next.semester} classes start on ${formatDay(data.semester.next.starts_on)}. Your new timetable shows up here once SRM adds it.`
+            : "Nothing on your timetable in the next two weeks."}
+        </p>
       </Card>
     );
   }

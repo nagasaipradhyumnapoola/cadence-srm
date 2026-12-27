@@ -1,2 +1,2 @@
-5c741013861f3f20e0bb16ca00e9c199fd730baa1360e29bb46b9738afd51333 *Cadence-SRM-v1.4.1.apk
-84c5f5f14c0a690439ac6d3dc7d50cdb9170b0f49bf5da9d6eb7419be7de4a88 *Cadence-Desktop-v1.4.1.exe
+d52dacf18d0b90f54fcfb5e0649ea2e2e18ca9f8da5c662e7e45a97147608a49 *Cadence-SRM-v1.4.2.apk
+cf26df6d9b361ab53dcb3999f7e61305e8c21ffb28c2ab8fda6efc077f3beb06 *Cadence-Desktop-v1.4.2.exe

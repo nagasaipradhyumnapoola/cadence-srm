@@ -1,6 +1,6 @@
 [package]
 name = "cadence-desktop"
-version = "1.4.1"
+version = "1.4.2"
 description = "Cadence for SRMIST students"
 authors = ["Cadence SRM"]
 edition = "2021"

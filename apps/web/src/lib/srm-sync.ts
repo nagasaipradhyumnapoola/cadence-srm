@@ -20,14 +20,14 @@ const RETRY_AFTER = 10 * 60_000;
 const SAVED = "cadence-srm";
 
 export type SrmStep = "signing_in" | "timetable" | "attendance" | "saving";
-export type SrmProblem = "signed_out" | "offline" | "server" | "busy" | "changed" | "unsupported" | "save";
+export type SrmProblem = "signed_out" | "offline" | "server" | "busy" | "changed" | "closed" | "unsupported" | "save";
 export interface SrmSummary {
   imported_enrollments: number;
   new_records: number;
   updated_records: number;
   changes: string[];
 }
-export type SrmResult = { ok: true; summary: SrmSummary; missing: PortalSection[] } | { ok: false; problem: SrmProblem };
+export type SrmResult = { ok: true; summary: SrmSummary; missing: PortalSection[]; closed: PortalSection[] } | { ok: false; problem: SrmProblem };
 
 interface SrmState {
   /** Null while it is not known yet. */
@@ -136,17 +136,25 @@ async function run(supabase: SupabaseClient, user: string, wait: number): Promis
   const before = saved(user);
   remember({ ...before, tried: Date.now() });
   const grids = [];
-  for (const { step, page } of PAGES) {
+  const closed: PortalSection[] = [];
+  for (const { step, page, needs } of PAGES) {
     set({ step, result: null });
     const srm = await readPage(user, page, wait);
+    // SRM hides some pages between semesters. The others still come in.
+    if (srm.error === "closed") {
+      closed.push(needs);
+      continue;
+    }
     if (srm.error || !srm.html) return failed(supabase, user, srm.error ?? "changed");
     grids.push(...extractGrids({ html: srm.html }));
   }
 
+  if (closed.length === PAGES.length) return failed(supabase, user, "closed");
+
   const term = getCalendarDay(getTodayIsoIST())?.term ?? "2026-27-odd";
   const read = parsePortalGrids(grids, term);
   const missing = PAGES.map((p) => p.needs).filter((s) => !read.sections.includes(s));
-  // Nothing readable means SRM changed its pages. What was saved before stays as it is.
+  // Nothing readable on the open pages means SRM changed them. What was saved before stays as it is.
   if (missing.length === PAGES.length) return failed(supabase, user, "changed");
 
   set({ step: "saving" });
@@ -170,7 +178,7 @@ async function run(supabase: SupabaseClient, user: string, wait: number): Promis
   }
   if (!summary) return failed(supabase, user, "save");
   remember({ user, tried: Date.now(), synced: Date.now() });
-  return { ok: true, summary, missing };
+  return { ok: true, summary, missing, closed };
 }
 
 /** Saved courses and marks are never touched here. Only the connection says what went wrong. */

@@ -223,7 +223,15 @@ public class SrmSignInActivity extends AppCompatActivity {
             String reason = "changed";
             try {
                 JSONObject mine = Srm.cookies(cookies);
-                if (Srm.read("My_Attendance", mine, agent) != null) {
+                boolean open;
+                try {
+                    open = Srm.read("My_Time_Table_2023_24", mine, agent) != null;
+                } catch (Srm.Failed e) {
+                    // A closed page still means SRM knows who is asking.
+                    if (!past || !"closed".equals(e.getMessage())) throw e;
+                    open = true;
+                }
+                if (open) {
                     Srm.connect(getApplicationContext(), user, mine, agent);
                     in = true;
                 }

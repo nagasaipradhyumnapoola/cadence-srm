@@ -123,7 +123,10 @@ final class Srm {
                 if (!url.toString().startsWith(SITE + "/")) return null;
                 http.disconnect();
             }
-            if (code == 401 || code == 403) return null;
+            if (BuildConfig.DEBUG) android.util.Log.d("CadenceSrm", page + ": answer " + code);
+            if (code == 401) return null;
+            // SRM closes some pages between semesters. A signed out student gets the sign-in page instead, never this.
+            if (code == 403) throw new Failed("closed");
             if (code != 200) throw new Failed("server");
             String html = body(http.getInputStream());
             // SRM shows its sign-in page with a normal answer, so the page itself has to be looked at.

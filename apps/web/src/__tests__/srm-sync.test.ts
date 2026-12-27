@@ -69,6 +69,22 @@ describe("SRM sync", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("brings in the rest when SRM has closed a page", async () => {
+    app.answer = (m) => (m.page === "My_Attendance" ? { allowed: true, srm: { connected: true, error: "closed" } } : good(m));
+    expect(await sync.syncSrm(database().client, "u1", 0)).toMatchObject({ ok: true, closed: ["attendance"] });
+    // Attendance that is not named here is left as it was.
+    expect(sent[0].complete_sections).toEqual(["timetable"]);
+    expect(sent[0].enrollments).toHaveLength(1);
+  });
+
+  it("stays signed in when SRM has closed every page", async () => {
+    app.answer = () => ({ allowed: true, srm: { connected: true, error: "closed" } });
+    const { client, writes } = database();
+    expect(await sync.syncSrm(client, "u1", 0)).toEqual({ ok: false, problem: "closed" });
+    expect(sent).toHaveLength(0);
+    expect(writes).toHaveLength(0);
+  });
+
   it("runs once when asked twice at the same time", async () => {
     const { client } = database();
     await Promise.all([sync.syncSrm(client, "u1", 0), sync.syncSrm(client, "u1", 0)]);

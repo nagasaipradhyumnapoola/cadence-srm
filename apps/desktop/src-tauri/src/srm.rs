@@ -124,14 +124,15 @@ fn sign_in(app: &AppHandle, user: &str) -> Option<&'static str> {
         #[cfg(debug_assertions)]
         eprintln!("[srm] at {} cookie names {:?}", window.url().map(|u| u.path().to_string()).unwrap_or_default(), cookies.keys().collect::<Vec<_>>());
         // SRM decides who is signed in, so SRM is asked.
-        match read("My_Attendance", &mut cookies) {
-            Ok(Some(_)) => {
+        match read("My_Time_Table_2023_24", &mut cookies) {
+            Ok(None) => trouble = "changed",
+            // A closed page still means SRM knows who is asking.
+            Err(reason) if !past || reason != "closed" => trouble = reason,
+            _ => {
                 save(app, &Session { user: user.to_string(), cookies });
                 let _ = window.close();
                 return None;
             }
-            Ok(None) => trouble = "changed",
-            Err(reason) => trouble = reason,
         }
     }
     None
@@ -209,6 +210,8 @@ fn read(page: &str, cookies: &mut Cookies) -> Result<Option<String>, &'static st
         for line in answer.headers().get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()) {
             keep(cookies, line);
         }
+        #[cfg(debug_assertions)]
+        eprintln!("[srm] {page}: answer {}", answer.status());
         match answer.status().as_u16() {
             200 => break answer,
             300..=399 => {
@@ -218,7 +221,9 @@ fn read(page: &str, cookies: &mut Cookies) -> Result<Option<String>, &'static st
                 url = next;
                 hops += 1;
             }
-            401 | 403 => return Ok(None),
+            401 => return Ok(None),
+            // SRM closes some pages between semesters. A signed out student gets the sign-in page instead, never this.
+            403 => return Err("closed"),
             _ => return Err("server"),
         }
     };

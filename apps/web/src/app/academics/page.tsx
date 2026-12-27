@@ -4,7 +4,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState } from "reac
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CalendarPlus, GraduationCap, Plus, Sparkles, Trash2, Upload } from "lucide-react";
-import { attendanceOutlook, currentTermCourses, getTodayIsoIST } from "@cadence/shared";
+import { attendanceOutlook, coursesSemester, currentAttendance, currentTermCourses, getTodayIsoIST, onePerCourse, semesterState } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { attendanceAdvice, AttendanceCard, type AttendanceRow } from "@/components/attendance";
 import { Markdown } from "@/components/markdown";
@@ -83,7 +83,7 @@ function Academics() {
   const load = useCallback(async () => {
     if (!uid) return;
     const [c, r, p] = await Promise.all([
-      supabase.from("student_enrollments").select("*").eq("user_id", uid).eq("is_active", true).order("course_code"),
+      supabase.from("student_enrollments").select("*").eq("user_id", uid).eq("is_active", true).order("course_code").order("slot_label"),
       supabase.from("student_academic_records").select("*").eq("user_id", uid).order("course_code"),
       supabase.from("study_plans").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(6),
     ]);
@@ -92,7 +92,7 @@ function Academics() {
       return;
     }
     setFailed(false);
-    setCourses(currentTermCourses((c.data ?? []) as Array<Course & { term: string | null }>, getTodayIsoIST()));
+    setCourses(onePerCourse(currentTermCourses((c.data ?? []) as Array<Course & { term: string | null }>, getTodayIsoIST())));
     setRecords((r.data ?? []) as AcademicRecord[]);
     setPlans((p.data ?? []) as StudyPlan[]);
   }, [supabase, uid]);
@@ -173,8 +173,11 @@ function Academics() {
   );
 }
 
-function Courses({ courses, records, plans, onPlan, onAdd }: { courses: Course[]; records: AcademicRecord[]; plans: StudyPlan[]; onPlan: () => Promise<void>; onAdd: (p: StudyPlan) => Promise<void> }) {
-  const { toast } = useApp();
+function Courses({ courses, records, plans, onPlan, onAdd }: { courses: Array<Course & { term?: string | null }>; records: AcademicRecord[]; plans: StudyPlan[]; onPlan: () => Promise<void>; onAdd: (p: StudyPlan) => Promise<void> }) {
+  const { toast, profile } = useApp();
+  const state = semesterState(profile?.semester, getTodayIsoIST());
+  const listed = coursesSemester(profile?.semester, courses);
+  const over = Boolean(listed && state && (listed < state.semester || state.phase === "break"));
   const [slugs, setSlugs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [advice, setAdvice] = useState<string | null>(null);
@@ -189,7 +192,7 @@ function Courses({ courses, records, plans, onPlan, onAdd }: { courses: Course[]
       .catch(() => {});
   }, [courses]);
 
-  const attendance: AttendanceRow[] = records
+  const attendance: AttendanceRow[] = currentAttendance(records, courses)
     .filter((r) => r.record_type === "attendance" && Number(r.metric_max) > 0)
     .map((r) => {
       const present = Number(r.metric_value);
@@ -225,7 +228,12 @@ function Courses({ courses, records, plans, onPlan, onAdd }: { courses: Course[]
           </div>
         </Section>
       )}
-      <Section title="This semester">
+      <Section title={!listed ? "This semester" : over ? `Semester ${listed}, finished` : `Semester ${listed}`}>
+        {over && (
+          <p className="-mt-1 mb-4 text-muted-foreground">
+            {state?.next ? `Semester ${state.next.semester} classes start on ${formatDay(state.next.starts_on)}. Its courses come in once SRM adds them to your timetable.` : "Your next courses come in once SRM adds them to your timetable."}
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {courses.map((c) => (
             <Card key={c.id} style={hue(c.course_title)} className="flex flex-col">
@@ -328,19 +336,21 @@ function Marks({ records }: { records: AcademicRecord[] }) {
 }
 
 function Calculators({ courses }: { courses: Course[] }) {
-  const [present, setPresent] = useState("42");
-  const [total, setTotal] = useState("50");
+  const [present, setPresent] = useState("");
+  const [total, setTotal] = useState("");
   const [target, setTarget] = useState("75");
   const [rows, setRows] = useState<Array<{ id: string; name: string; credits: string; grade: string }>>(() =>
     courses.length
-      ? courses.map((c) => ({ id: c.id, name: c.course_title, credits: String(c.credits ?? 3), grade: "A" }))
-      : [1, 2, 3].map((n) => ({ id: String(n), name: `Course ${n}`, credits: "3", grade: "A" }))
+      ? courses.map((c) => ({ id: c.id, name: c.course_title, credits: String(c.credits ?? ""), grade: "" }))
+      : [1, 2, 3].map((n) => ({ id: String(n), name: "", credits: "", grade: "" }))
   );
+  const counted = present !== "" && Number(total) > 0;
   const conducted = Math.max(1, Math.floor(Number(total) || 1));
   const attended = Math.min(conducted, Math.max(0, Math.floor(Number(present) || 0)));
   const outlook = attendanceOutlook(attended, conducted, Math.min(99, Math.max(1, Number(target) || 75)) / 100);
-  const credits = rows.reduce((t, r) => t + (Number(r.credits) || 0), 0);
-  const points = rows.reduce((t, r) => t + (Number(r.credits) || 0) * GRADE_POINTS[r.grade], 0);
+  const graded = rows.filter((r) => r.grade);
+  const credits = graded.reduce((t, r) => t + (Number(r.credits) || 0), 0);
+  const points = graded.reduce((t, r) => t + (Number(r.credits) || 0) * GRADE_POINTS[r.grade], 0);
   const edit = (id: string, part: Partial<(typeof rows)[number]>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...part } : r)));
 
   return (
@@ -352,24 +362,30 @@ function Calculators({ courses }: { courses: Course[] }) {
           <label className="text-sm text-muted-foreground">Held<Input type="number" inputMode="numeric" min={1} className="mt-1.5" value={total} onChange={(e) => setTotal(e.target.value)} /></label>
           <label className="text-sm text-muted-foreground">Need %<Input type="number" inputMode="numeric" min={1} max={99} className="mt-1.5" value={target} onChange={(e) => setTarget(e.target.value)} /></label>
         </div>
-        <p className="num mt-7 text-6xl">{((attended / conducted) * 100).toFixed(1)}%</p>
-        <p className={cn("mt-1 leading-snug", outlook.mustAttend ? "text-destructive" : "text-(--success)")}>{attendanceAdvice(outlook).replace("75%", `${target || 75}%`)}</p>
+        {counted ? (
+          <>
+            <p className="num mt-7 text-6xl">{((attended / conducted) * 100).toFixed(1)}%</p>
+            <p className={cn("mt-1 leading-snug", outlook.mustAttend ? "text-destructive" : "text-(--success)")}>{attendanceAdvice(outlook).replace("75%", `${target || 75}%`)}</p>
+          </>
+        ) : (
+          <p className="mt-7 text-muted-foreground">Type the classes you attended and the classes held.</p>
+        )}
       </Card>
       <Card>
-        <div className="flex items-baseline justify-between"><h2 className="text-2xl">SGPA</h2><p className="text-sm text-muted-foreground">{credits} credits</p></div>
+        <div className="flex items-baseline justify-between"><h2 className="text-2xl">SGPA</h2>{credits > 0 && <p className="text-sm text-muted-foreground">{credits} credits</p>}</div>
         <ul className="mt-4 flex flex-col gap-2">
           {rows.map((r) => (
-            <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_3.75rem_4.75rem_2.75rem] items-center gap-2">
-              <Input aria-label="Course" value={r.name} onChange={(e) => edit(r.id, { name: e.target.value })} />
-              <Input aria-label={`Credits for ${r.name}`} type="number" inputMode="decimal" min={0} max={20} step="0.5" className="px-1 text-center" value={r.credits} onChange={(e) => edit(r.id, { credits: e.target.value })} />
-              <Select aria-label={`Grade for ${r.name}`} value={r.grade} onChange={(e) => edit(r.id, { grade: e.target.value })} >{Object.keys(GRADE_POINTS).map((g) => <option key={g}>{g}</option>)}</Select>
-              <Button variant="ghost" size="icon" aria-label={`Remove ${r.name}`} onClick={() => setRows((prev) => prev.filter((x) => x.id !== r.id))}><Trash2 className="size-4" /></Button>
+            <li key={r.id} className="grid grid-cols-[5rem_minmax(0,1fr)_2.75rem] items-center gap-2 max-sm:mb-3 sm:grid-cols-[minmax(0,1fr)_3.75rem_6.5rem_2.75rem]">
+              <Input aria-label="Course" placeholder="Course" className="max-sm:col-span-full" value={r.name} onChange={(e) => edit(r.id, { name: e.target.value })} />
+              <Input aria-label={`Credits for ${r.name || "this course"}`} placeholder="Cr" type="number" inputMode="decimal" min={0} max={20} step="0.5" className="px-1 text-center" value={r.credits} onChange={(e) => edit(r.id, { credits: e.target.value })} />
+              <Select aria-label={`Grade for ${r.name || "this course"}`} value={r.grade} onChange={(e) => edit(r.id, { grade: e.target.value })}><option value="">Grade</option>{Object.keys(GRADE_POINTS).map((g) => <option key={g}>{g}</option>)}</Select>
+              <Button variant="ghost" size="icon" aria-label={`Remove ${r.name || "this course"}`} onClick={() => setRows((prev) => prev.filter((x) => x.id !== r.id))}><Trash2 className="size-4" /></Button>
             </li>
           ))}
         </ul>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-          <Button variant="outline" size="sm" onClick={() => setRows((prev) => [...prev, { id: crypto.randomUUID(), name: `Course ${prev.length + 1}`, credits: "3", grade: "A" }])}><Plus className="size-4" /> Add course</Button>
-          <p className="num text-5xl sm:text-6xl">{credits ? (points / credits).toFixed(2) : "0.00"}</p>
+          <Button variant="outline" size="sm" onClick={() => setRows((prev) => [...prev, { id: crypto.randomUUID(), name: "", credits: "", grade: "" }])}><Plus className="size-4" /> Add course</Button>
+          {credits > 0 ? <p className="num text-5xl sm:text-6xl">{(points / credits).toFixed(2)}</p> : <p className="text-sm text-muted-foreground">Choose your grades</p>}
         </div>
       </Card>
     </div>

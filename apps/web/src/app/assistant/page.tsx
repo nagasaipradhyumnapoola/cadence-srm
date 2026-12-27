@@ -28,12 +28,12 @@ interface Message {
 }
 
 const SUGGESTIONS = [
+  "What semester am I in?",
   "When are the semester results coming?",
   "What is tomorrow's day order?",
   "How many classes can I miss?",
   "Find DBMS unit 3 notes",
   "Which hackathons are coming up in Chennai?",
-  "Explain deadlock with an example",
 ];
 const MAX_LENGTH = 2000;
 
@@ -251,6 +251,7 @@ function Assistant() {
       >
         <textarea
           ref={inputRef}
+          data-slot="ask-input"
           rows={1}
           aria-label="Your question"
           placeholder="Ask anything"

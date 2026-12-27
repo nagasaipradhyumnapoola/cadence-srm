@@ -4,7 +4,8 @@ import { needsLiveSearch } from "@/lib/ai/web-search";
 /** What get_my_academic_snapshot returns for a signed-in student. */
 export interface OwnRecords {
   signed_in: boolean;
-  enrollments?: Array<{ course_code: string; course_title: string | null }>;
+  profile?: { semester: number | null; batch: number | null; section: string | null; program: string | null; department: string | null } | null;
+  enrollments?: Array<{ course_code: string; course_title: string | null; slot_label?: string; room?: string | null; term?: string | null; faculty_name?: string | null; credits?: number | null }>;
   academic_records?: Array<{
     record_type: string;
     course_code: string | null;
@@ -27,7 +28,7 @@ export function asksForNews(question: string): boolean {
 }
 
 const WANTS = {
-  attendance: /attend|bunk|75 ?%|\bmiss\b|\bskip\b|absent/i,
+  attendance: /att?[ea]nd|bunk|75 ?%|\bmiss\b|\bskip\b|absent/i,
   marks: /\bmarks?\b|\bscores?\b|\bgrades?\b|\bcgpa\b|\bsgpa\b|internals?/i,
   exams: /\bexams?\b|\btests?\b|\bct ?-?\d?\b|\bfts?\b/i,
   tasks: /\btasks?\b|to.?do|assignments?|\bdue\b|deadlines?/i,
@@ -37,10 +38,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "n
 const classes = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
 
 /** Names come from people, classmates included, so they are shown as plain words and can never be a link. */
-const plain = (text: string) => text.replace(/https?:\/\/\S*/gi, "").replace(/[[\]()*_`<>\\\s]+/g, " ").trim().slice(0, 120);
+export const plain = (text: string) => text.replace(/https?:\/\/\S*/gi, "").replace(/[[\]()*_`<>\\\s]+/g, " ").trim().slice(0, 120);
 
 /** Answers from the student's own records alone, for when no AI that may read them is free. */
-export function answerFromOwnRecords(question: string, own: OwnRecords): string {
+export function answerFromOwnRecords(question: string, own: OwnRecords, { onBreak = false } = {}): string {
   if (!own.signed_in) return "[Sign in](/auth) first, then I can look at your attendance, marks, exams and tasks.";
   const names = new Map((own.enrollments ?? []).map((e) => [e.course_code, e.course_title]));
   const records = own.academic_records ?? [];
@@ -76,7 +77,11 @@ export function answerFromOwnRecords(question: string, own: OwnRecords): string 
   const parts = (asked.length ? asked : (["attendance", "exams", "tasks"] as const)).map((k) => {
     const { title, lines } = lists[k];
     if (lines.length) return `${title}:\n${lines.slice(0, 12).map((l) => `- ${l}`).join("\n")}`;
-    return asked.length ? `${title}: nothing saved yet. ${k === "tasks" ? "Add some in [Tasks](/tasks)." : k === "exams" ? "Exam dates appear once your class adds them." : "Bring them in from [Connect](/connect)."}` : "";
+    return asked.length ? `${title}: nothing saved yet. ${k === "tasks" ? "Add some in [Tasks](/tasks)." : k === "exams" ? "Exam dates appear once your class adds them." : onBreak ? "SRM can close this page between semesters. It comes in by itself once it opens." : "Bring them in from [Connect](/connect)."}` : "";
   });
-  return parts.filter(Boolean).join("\n\n") || "Nothing is saved yet. Bring in your courses from [Connect](/connect) first.";
+  const found = parts.filter(Boolean).join("\n\n");
+  if (found) return found;
+  const mine = [...new Set((own.enrollments ?? []).map((e) => plain(e.course_title ?? e.course_code)))];
+  if (mine.length) return `I can't answer that one right now. Try again in a minute. These are the courses you have saved:\n${mine.map((c) => `- ${c}`).join("\n")}`;
+  return "Nothing is saved yet. Bring in your courses from [Connect](/connect) first.";
 }

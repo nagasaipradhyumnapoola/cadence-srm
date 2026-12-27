@@ -260,7 +260,8 @@ body {
   }
 }
 
-:focus-visible:not([data-slot="command-input"]) {
+/* These fields sit in a box that lights up itself. */
+:focus-visible:not([data-slot="command-input"], [data-slot="input-group-control"], [data-slot="ask-input"]) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
