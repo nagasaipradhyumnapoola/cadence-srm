@@ -8,7 +8,7 @@ use std::{
     fs,
     io::Read,
     path::PathBuf,
-    sync::Mutex,
+    sync::{Arc, Mutex},
     time::{Duration, SystemTime},
 };
 
@@ -31,6 +31,9 @@ const MAX_BYTES: u64 = 8 * 1024 * 1024;
 const GAP: Duration = Duration::from_secs(1);
 const HOUR: Duration = Duration::from_secs(3600);
 const PER_HOUR: usize = 20;
+const ASK_AGAIN: Duration = Duration::from_secs(4);
+/// About 40 seconds after SRM let the student in.
+const MOST: usize = 9;
 
 type Cookies = BTreeMap<String, String>;
 
@@ -56,7 +59,7 @@ static READS: Mutex<Vec<SystemTime>> = Mutex::new(Vec::new());
 pub fn answer(app: &AppHandle, kind: &str, user: &str, page: &str) -> Reply {
     let mut reply = Reply::default();
     match kind {
-        "srm.signin" => sign_in(app, user),
+        "srm.signin" => reply.error = sign_in(app, user),
         "srm.disconnect" => forget(app),
         "srm.page" => match read_mine(app, user, page) {
             Ok(html) => reply.html = Some(html),
@@ -73,11 +76,13 @@ fn is_srm(url: &Url) -> bool {
 }
 
 /// SRM's own page in a private window. It has no way to talk to this app. Ends when SRM lets the student in, or the window closes.
-fn sign_in(app: &AppHandle, user: &str) {
+fn sign_in(app: &AppHandle, user: &str) -> Option<&'static str> {
     if user.is_empty() || app.get_webview_window(WINDOW).is_some() {
-        return;
+        return None;
     }
-    let Ok(site) = Url::parse(SRM) else { return };
+    let site = Url::parse(SRM).ok()?;
+    let title = Arc::new(Mutex::new(String::new()));
+    let shown = title.clone();
     let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(site.clone()))
         .title(format!("Sign in to SRM ({})", site.host_str().unwrap_or_default()))
         .inner_size(520.0, 720.0)
@@ -85,26 +90,58 @@ fn sign_in(app: &AppHandle, user: &str) {
         .incognito(true)
         .user_agent(AGENT)
         .on_navigation(|url| is_srm(url) || url.scheme() == "about")
+        .on_document_title_changed(move |_, now| *shown.lock().unwrap_or_else(|e| e.into_inner()) = now)
         .build();
-    if window.is_err() {
-        return;
-    }
+    window.ok()?;
     let mut checked = Cookies::new();
+    let mut asked = SystemTime::now();
+    let mut tries = 0;
+    let mut login_seen = false;
+    let mut trouble = "changed";
     while let Some(window) = app.get_webview_window(WINDOW) {
         std::thread::sleep(Duration::from_millis(1200));
-        let Ok(found) = site.join("/srm_university/").map(|url| window.cookies_for_url(url)) else { return };
+        let now = title.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        login_seen |= now.trim_end().ends_with("Login");
+        let past = login_seen && is_past(&now, window.url().ok().as_ref());
+        // SRM's own site is of no use here. The student goes back to Cadence.
+        let _ = if past { window.hide() } else { window.show() };
+        let found = window.cookies_for_url(site.join("/srm_university/").ok()?);
         let mut cookies: Cookies = found.unwrap_or_default().iter().map(|c| (c.name().to_string(), c.value().to_string())).collect();
-        if cookies.is_empty() || cookies == checked {
+        // One slow answer must not leave the student stuck, so SRM is asked again.
+        let again = past && asked.elapsed().unwrap_or_default() >= ASK_AGAIN;
+        if cookies.is_empty() || (cookies == checked && !again) {
             continue;
         }
+        if past {
+            tries += 1;
+            if tries > MOST {
+                let _ = window.close();
+                return Some(trouble);
+            }
+        }
+        asked = SystemTime::now();
         checked = cookies.clone();
+        #[cfg(debug_assertions)]
+        eprintln!("[srm] at {} cookie names {:?}", window.url().map(|u| u.path().to_string()).unwrap_or_default(), cookies.keys().collect::<Vec<_>>());
         // SRM decides who is signed in, so SRM is asked.
-        if let Ok(Some(_)) = read("My_Attendance", &mut cookies) {
-            save(app, &Session { user: user.to_string(), cookies });
-            let _ = window.close();
-            return;
+        match read("My_Attendance", &mut cookies) {
+            Ok(Some(_)) => {
+                save(app, &Session { user: user.to_string(), cookies });
+                let _ = window.close();
+                return None;
+            }
+            Ok(None) => trouble = "changed",
+            Err(reason) => trouble = reason,
         }
     }
+    None
+}
+
+/// SRM's site after signing in. Only the title and address are looked at. Pages under /accounts/ still need the student.
+fn is_past(title: &str, url: Option<&Url>) -> bool {
+    // Before a page has a title, its address stands in for one.
+    !title.is_empty() && !title.trim_end().ends_with("Login")
+        && url.is_some_and(|url| is_srm(url) && !url.path().starts_with("/accounts/") && !title.contains(url.host_str().unwrap_or_default()))
 }
 
 fn read_mine(app: &AppHandle, user: &str, page: &str) -> Result<String, &'static str> {
@@ -138,6 +175,10 @@ fn is_page(page: &str) -> bool {
 
 /// SRM shows its sign-in page with a normal answer, so the page itself has to be looked at.
 fn is_sign_in(html: &str) -> bool {
+    // Only a signed in student gets these.
+    if html.contains("pageSanitizer.sanitize(") || html.contains("zc-pb-embed-placeholder-content") {
+        return false;
+    }
     let title = html.split_once("<title>").and_then(|(_, rest)| rest.split_once("</title>")).map(|(title, _)| title.trim_end());
     html.contains("id=\"signinPage\"") || title.is_some_and(|t| t.ends_with("Login"))
 }
@@ -154,28 +195,41 @@ fn read(page: &str, cookies: &mut Cookies) -> Result<Option<String>, &'static st
         .max_redirects_will_error(false)
         .build()
         .into();
-    let header = cookies.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("; ");
-    let mut answer = agent
-        .get(format!("{SRM}{PAGES}{page}"))
-        .header("User-Agent", AGENT)
-        .header("Accept", "text/html")
-        .header("Cookie", header)
-        .call()
-        .map_err(|_| "offline")?;
-    match answer.status().as_u16() {
-        200 => {}
-        300..=399 | 401 | 403 => return Ok(None),
-        _ => return Err("server"),
-    }
-    for line in answer.headers().get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()) {
-        keep(cookies, line);
-    }
+    let mut url = Url::parse(&format!("{SRM}{PAGES}{page}")).map_err(|_| "server")?;
+    let mut hops = 0;
+    let mut answer = loop {
+        let header = cookies.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("; ");
+        let answer = agent
+            .get(url.as_str())
+            .header("User-Agent", AGENT)
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Cookie", header)
+            .call()
+            .map_err(|_| "offline")?;
+        for line in answer.headers().get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()) {
+            keep(cookies, line);
+        }
+        match answer.status().as_u16() {
+            200 => break answer,
+            300..=399 => {
+                let next = answer.headers().get("location").and_then(|v| v.to_str().ok()).and_then(|v| url.join(v).ok());
+                // The session goes to SRM and nowhere else.
+                let Some(next) = next.filter(|next| hops < 3 && is_srm(next)) else { return Ok(None) };
+                url = next;
+                hops += 1;
+            }
+            401 | 403 => return Ok(None),
+            _ => return Err("server"),
+        }
+    };
     let mut html = Vec::new();
     let size = answer.body_mut().as_reader().take(MAX_BYTES + 1).read_to_end(&mut html).map_err(|_| "offline")?;
     if size as u64 > MAX_BYTES {
         return Err("server");
     }
     let html = String::from_utf8_lossy(&html).into_owned();
+    #[cfg(debug_assertions)]
+    eprintln!("[srm] {page}: {} bytes, sign-in page: {}", html.len(), is_sign_in(&html));
     Ok((!is_sign_in(&html)).then_some(html))
 }
 
@@ -263,6 +317,19 @@ mod tests {
         assert!(is_sign_in("<title>Academia - Academic Web Services Login</title>"));
         assert!(is_sign_in("<div id=\"signinPage\">"));
         assert!(!is_sign_in("<title>My Attendance</title><table>"));
+        assert!(!is_sign_in("<title>Academia Login</title><script>pageSanitizer.sanitize('x')</script>"));
+    }
+
+    #[test]
+    fn knows_when_srm_let_the_student_in() {
+        let at = |path: &str| Url::parse(SRM).unwrap().join(path).ok();
+        assert!(is_past("Academia - Academic Web Services", at("/").as_ref()));
+        assert!(!is_past("Academia - Academic Web Services Login", at("/").as_ref()));
+        // A code, a new password or too many sessions: the student still has to answer SRM.
+        assert!(!is_past("Academia", at("/accounts/p/1/preannouncement").as_ref()));
+        assert!(!is_past("", at("/").as_ref()) && !is_past("Academia", None));
+        let host = Url::parse(SRM).unwrap().host_str().unwrap().to_string();
+        assert!(!is_past(&host, at("/").as_ref()));
     }
 
     #[test]

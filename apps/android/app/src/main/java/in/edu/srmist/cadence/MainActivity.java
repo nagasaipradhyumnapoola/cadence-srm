@@ -46,7 +46,8 @@ public class MainActivity extends AppCompatActivity {
         signInReply = null;
         if (reply == null) return;
         try {
-            answer(reply, signInAsked, new JSONObject().put("connected", Srm.connected(this, signInAsked.optString("user"))));
+            String error = result.getData() == null ? null : result.getData().getStringExtra(SrmSignInActivity.EXTRA_ERROR);
+            answer(reply, signInAsked, new JSONObject().put("connected", Srm.connected(this, signInAsked.optString("user"))).putOpt("error", error));
         } catch (JSONException ignored) {
             // These values always fit.
         }

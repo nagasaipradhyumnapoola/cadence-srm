@@ -10,7 +10,7 @@ type Message =
 export interface Answer {
   id?: number;
   allowed: boolean;
-  srm?: { connected: boolean; html?: string; error?: "signed_out" | "offline" | "server" | "busy" | "unsupported" };
+  srm?: { connected: boolean; html?: string; error?: "signed_out" | "offline" | "server" | "busy" | "unsupported" | "changed" };
 }
 
 interface AndroidPort {

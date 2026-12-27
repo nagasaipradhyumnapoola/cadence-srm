@@ -2,11 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, Link2, Loader2, RefreshCw, ShieldCheck, Smartphone, TriangleAlert, Unlink } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { Button, Card, Modal, Skeleton } from "@/components/ui";
 import { checkSrm, connectSrm, disconnectSrm, SRM_START, srmStore, syncSrm, type SrmProblem, type SrmStep } from "@/lib/srm-sync";
 import { devicePlatform } from "@/lib/device";
+import { NEWEST, outsideApp } from "@/lib/releases";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatIstDateTime } from "@/lib/utils";
 
@@ -85,6 +87,7 @@ export function SrmConnect({ onPaste }: { onPaste: () => void }) {
   const { user, toast, refreshProfile } = useApp();
   const supabase = useMemo(() => createClient(), []);
   const srm = useSrm();
+  const router = useRouter();
   const { connection, load } = useSrmConnection();
   const [leaving, setLeaving] = useState(false);
   const uid = user?.id;
@@ -99,6 +102,7 @@ export function SrmConnect({ onPaste }: { onPaste: () => void }) {
     if (result?.ok) {
       toast(connect ? "SRM connected" : "Up to date", "success");
       await refreshProfile();
+      if (connect) return router.push("/today");
     }
     await load();
   }
@@ -183,14 +187,20 @@ export function SrmConnect({ onPaste }: { onPaste: () => void }) {
             <>
               <p className="mt-5 max-w-xl leading-relaxed text-muted-foreground">
                 {devicePlatform()
-                  ? "This version of the app cannot connect to SRM yet. Get the new version, then connect once."
+                  ? "This version of the app cannot connect to SRM yet. Get the new version, open the file, and connect once. You stay signed in."
                   : "Browsers do not let one website read another, so connecting happens in the Cadence app. Sign in there with this same account and connect once. Everything then shows here too."}
               </p>
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button size="lg" asChild>
-                  <Link href="/downloads">
-                    <Smartphone className="size-5" /> Get the app
-                  </Link>
+                  {devicePlatform() === "android" ? (
+                    <a href={outsideApp(NEWEST[0].download_url)}>
+                      <Smartphone className="size-5" /> Update the app
+                    </a>
+                  ) : (
+                    <Link href="/downloads">
+                      <Smartphone className="size-5" /> Get the app
+                    </Link>
+                  )}
                 </Button>
                 <Button size="lg" variant="outline" onClick={onPaste}>
                   Copy pages instead

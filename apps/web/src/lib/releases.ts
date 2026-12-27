@@ -12,9 +12,17 @@ const FILES = "https://web-mrud.vercel.app/files";
 
 /** The newest apps this version of the site knows about. The database can offer a newer one, never an older one. */
 export const NEWEST: Release[] = [
-  { platform: "android-apk", version: "1.4.0", filename: "Cadence-SRM-v1.4.0.apk", download_url: `${FILES}/Cadence-SRM-v1.4.0.apk`, size_bytes: 4923878, sha256: "0d332bd9096433f75863447c8bed63dd32ba164ecd8a9e43acbfe9bca6256159" },
-  { platform: "windows-exe", version: "1.4.0", filename: "Cadence-Desktop-v1.4.0.exe", download_url: `${FILES}/Cadence-Desktop-v1.4.0.exe`, size_bytes: 14168064, sha256: "7ef5e559ec31e3677b38b57642e777641184bf9302621396a94fa917c6a4d668" },
+  { platform: "android-apk", version: "1.4.1", filename: "Cadence-SRM-v1.4.1.apk", download_url: `${FILES}/Cadence-SRM-v1.4.1.apk`, size_bytes: 4924726, sha256: "5c741013861f3f20e0bb16ca00e9c199fd730baa1360e29bb46b9738afd51333" },
+  { platform: "windows-exe", version: "1.4.1", filename: "Cadence-Desktop-v1.4.1.exe", download_url: `${FILES}/Cadence-Desktop-v1.4.1.exe`, size_bytes: 14227456, sha256: "84c5f5f14c0a690439ac6d3dc7d50cdb9170b0f49bf5da9d6eb7419be7de4a88" },
 ];
+
+/**
+ * The Android app cannot save files, and opens only other sites in the phone's browser. The dot at the end of
+ * the name makes our own address look like another site to it, so every version of the app can fetch its update.
+ */
+export function outsideApp(url: string): string {
+  return url.replace(/^(https:\/\/[^/:]+)(?=\/)/, "$1.");
+}
 
 export function isNewer(a: string, b: string): boolean {
   return a.localeCompare(b, "en", { numeric: true }) > 0;

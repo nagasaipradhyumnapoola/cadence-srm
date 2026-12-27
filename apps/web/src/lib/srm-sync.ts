@@ -85,8 +85,9 @@ export async function connectSrm(supabase: SupabaseClient, user: string): Promis
   set({ step: "signing_in", result: null });
   const answer = await askDevice({ type: "srm.signin", user }, 0);
   if (!answer?.srm?.connected) {
-    set({ step: null });
-    return null;
+    const problem = answer?.srm?.error;
+    set({ step: null, result: problem ? { ok: false, problem } : null });
+    return state.result;
   }
   set({ connected: true });
   const { data } = await supabase.from("academia_connections").select("scope").eq("user_id", user).maybeSingle();

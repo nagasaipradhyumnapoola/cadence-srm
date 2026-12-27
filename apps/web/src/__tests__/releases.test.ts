@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NEWEST, isNewer, newestReleases } from "@/lib/releases";
+import { NEWEST, isNewer, newestReleases, outsideApp } from "@/lib/releases";
 
 describe("releases", () => {
+  it("gives the Android app an address its phone's browser opens", () => {
+    expect(new URL(outsideApp(NEWEST[0].download_url)).hostname).toBe(`${new URL(NEWEST[0].download_url).hostname}.`);
+  });
+
   it("compares versions by number", () => {
     expect(isNewer("1.10.0", "1.9.3")).toBe(true);
     expect(isNewer("1.2.0", "1.2.0")).toBe(false);

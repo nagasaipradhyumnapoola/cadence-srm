@@ -56,6 +56,19 @@ describe("SRM sync", () => {
     expect(sent[0].enrollments).toHaveLength(1);
   });
 
+  it("brings everything in right after signing in", async () => {
+    expect(await sync.connectSrm(database().client, "u1")).toMatchObject({ ok: true });
+    expect(app.asked).toEqual(["srm.signin", "My_Time_Table_2023_24", "My_Attendance"]);
+  });
+
+  it("says why when SRM let the student in but gave no pages", async () => {
+    app.answer = () => ({ allowed: true, srm: { connected: false, error: "changed" } });
+    expect(await sync.connectSrm(database().client, "u1")).toEqual({ ok: false, problem: "changed" });
+    app.answer = () => ({ allowed: true, srm: { connected: false } });
+    expect(await sync.connectSrm(database().client, "u1")).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
+
   it("runs once when asked twice at the same time", async () => {
     const { client } = database();
     await Promise.all([sync.syncSrm(client, "u1", 0), sync.syncSrm(client, "u1", 0)]);

@@ -7,6 +7,7 @@ import { Download } from "lucide-react";
 import { Sun, Wordmark } from "@/components/brand";
 import { Button, Card } from "@/components/ui";
 import { formatBytes } from "@/lib/utils";
+import { outsideApp } from "@/lib/releases";
 
 interface ReleaseItem {
   id: string;
@@ -69,11 +70,9 @@ export default function DownloadsPage() {
                   </div>
                   <div>
                     <p className="text-sm leading-relaxed text-muted-foreground">{app.steps}</p>
-                    {inAndroidApp ? (
-                      <p className="mt-5 rounded-2xl bg-black px-5 py-4 text-white">Open web-mrud.vercel.app/downloads in your browser to download this file.</p>
-                    ) : release ? (
+                    {release ? (
                       <Button size="lg" variant="outline" className="mt-5 w-full border-black bg-black text-white hover:bg-black/80" asChild>
-                        <a href={release.download_url} download>
+                        <a href={inAndroidApp ? outsideApp(release.download_url) : release.download_url} download>
                           <Download /> {app.button}
                         </a>
                       </Button>

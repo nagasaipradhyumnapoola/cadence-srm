@@ -12,6 +12,7 @@ import {
 } from "@cadence/shared";
 import { useApp } from "@/components/providers";
 import { Badge, Button, Card } from "@/components/ui";
+import { useSrm } from "@/components/srm-connect";
 import { extractGrids } from "@/lib/portal-capture";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +68,10 @@ interface SaveSummary {
 
 /** For browsers, and for the Student Portal, which does not allow apps to read it. The student copies a page and pastes it. */
 export function SrmPaste() {
+  // Where the app reads Academia by itself, a link out to it only leads people away.
+  const { supported, result: synced } = useSrm();
+  const unread = synced?.ok === false && synced.problem === "changed";
+  const portals = PORTALS.filter((p) => !supported || unread || p.name !== "Academia");
   const { toast, refreshProfile } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
   const [grids, setGrids] = useState<PortalGrid[]>([]);
@@ -166,7 +171,7 @@ export function SrmPaste() {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         <div className="flex flex-col gap-4">
-          {PORTALS.map((portal) => (
+          {portals.map((portal) => (
             <Card key={portal.name}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-2xl">{portal.name}</h2>
@@ -215,8 +220,8 @@ export function SrmPaste() {
               <label htmlFor="portal-paste">Paste here</label>
             </h2>
             <p id="portal-paste-help" className="mt-1 text-sm text-muted-foreground">
-              <span className="hidden pointer-fine:inline">On the SRM page press Ctrl+A, then Ctrl+C. Come back and press Ctrl+V.</span>
-              <span className="pointer-fine:hidden">On the SRM page, press and hold, tap Select all, then Copy.</span>
+              <span className="hidden pointer-fine:inline">SRM opens in a new tab. On its page press Ctrl+A, then Ctrl+C. Come back here and press Ctrl+V.</span>
+              <span className="pointer-fine:hidden">SRM opens outside Cadence. On its page, press and hold, tap Select all, then Copy. Come back here and paste.</span>
             </p>
             <textarea
               id="portal-paste"

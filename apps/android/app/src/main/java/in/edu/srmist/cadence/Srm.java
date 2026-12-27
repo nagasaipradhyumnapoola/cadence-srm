@@ -35,6 +35,8 @@ final class Srm {
     private static final String PAGES = SITE + "/srm_university/academia-academic-services/page/";
     private static final String KEY = "srm_session";
     private static final Pattern SIGN_IN = Pattern.compile("id=\"signinPage\"|<title>[^<]*Login\\s*</title>");
+    /** Only a signed in student gets these. */
+    private static final Pattern CONTENT = Pattern.compile("pageSanitizer\\.sanitize\\(|zc-pb-embed-placeholder-content");
     private static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final long GAP = 1000;
     private static final int PER_HOUR = 20;
@@ -100,21 +102,34 @@ final class Srm {
         if (cookies == null || !page.matches("My_[A-Za-z0-9_]{1,60}")) throw new Failed("server");
         HttpURLConnection http = null;
         try {
-            http = (HttpURLConnection) new URL(PAGES + page).openConnection();
-            http.setInstanceFollowRedirects(false);
-            http.setConnectTimeout(15000);
-            http.setReadTimeout(25000);
-            http.setUseCaches(false);
-            http.setRequestProperty("User-Agent", agent);
-            http.setRequestProperty("Accept", "text/html");
-            http.setRequestProperty("Cookie", header(cookies));
-            int code = http.getResponseCode();
-            if (code >= 300 && code < 400 || code == 401 || code == 403) return null;
+            URL url = new URL(PAGES + page);
+            int code;
+            for (int hops = 0; ; hops++) {
+                http = (HttpURLConnection) url.openConnection();
+                http.setInstanceFollowRedirects(false);
+                http.setConnectTimeout(15000);
+                http.setReadTimeout(25000);
+                http.setUseCaches(false);
+                http.setRequestProperty("User-Agent", agent);
+                http.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+                http.setRequestProperty("Cookie", header(cookies));
+                code = http.getResponseCode();
+                keep(cookies, http.getHeaderFields());
+                String next = http.getHeaderField("Location");
+                if (code < 300 || code >= 400) break;
+                if (next == null || hops == 3) return null;
+                url = new URL(url, next);
+                // The session goes to SRM and nowhere else.
+                if (!url.toString().startsWith(SITE + "/")) return null;
+                http.disconnect();
+            }
+            if (code == 401 || code == 403) return null;
             if (code != 200) throw new Failed("server");
-            keep(cookies, http.getHeaderFields());
             String html = body(http.getInputStream());
             // SRM shows its sign-in page with a normal answer, so the page itself has to be looked at.
-            return SIGN_IN.matcher(html).find() ? null : html;
+            boolean in = CONTENT.matcher(html).find() || !SIGN_IN.matcher(html).find();
+            if (BuildConfig.DEBUG) android.util.Log.d("CadenceSrm", page + ": " + html.length() + " letters, signed in: " + in);
+            return in ? html : null;
         } catch (IOException e) {
             throw new Failed("offline");
         } finally {
