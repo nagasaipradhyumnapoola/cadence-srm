@@ -254,13 +254,14 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
   const main = current ?? upcoming;
   const shown = classes.length ? classes : (later?.classes ?? []);
 
+  const classesStart = data.semester?.phase === "upcoming" ? data.semester.starts_on : data.semester?.next_start;
   if (!shown.length) {
     return (
       <Card className="p-7 sm:p-10">
-        <h2 className="text-2xl sm:text-3xl">{data.semester?.phase === "break" ? `Semester ${data.semester.semester} is done` : "No classes today"}</h2>
+        <h2 className="text-2xl sm:text-3xl">No classes today</h2>
         <p className="mt-3 text-muted-foreground">
-          {data.semester?.phase === "break" && data.semester.next
-            ? `Semester ${data.semester.next.semester} classes start on ${formatDay(data.semester.next.starts_on)}. Your new timetable shows up here once SRM adds it.`
+          {classesStart
+            ? `${data.semester?.phase === "upcoming" ? `Semester ${data.semester.semester}` : "Next semester's"} classes start on ${formatDay(classesStart)}. Your new timetable shows up here once Academia has it.`
             : "Nothing on your timetable in the next two weeks."}
         </p>
       </Card>

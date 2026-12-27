@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getCalendarDay, getTodayIsoIST, parsePortalGrids, type PortalSection } from "@cadence/shared";
+import { getTodayIsoIST, parsePortalGrids, termOn, type PortalSection } from "@cadence/shared";
 import { askDevice, devicePlatform, type Answer } from "@/lib/device";
 import { extractGrids } from "@/lib/portal-capture";
 
@@ -151,7 +151,7 @@ async function run(supabase: SupabaseClient, user: string, wait: number): Promis
 
   if (closed.length === PAGES.length) return failed(supabase, user, "closed");
 
-  const term = getCalendarDay(getTodayIsoIST())?.term ?? "2026-27-odd";
+  const term = termOn(getTodayIsoIST());
   const read = parsePortalGrids(grids, term);
   const missing = PAGES.map((p) => p.needs).filter((s) => !read.sections.includes(s));
   // Nothing readable on the open pages means SRM changed them. What was saved before stays as it is.

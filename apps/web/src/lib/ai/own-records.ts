@@ -5,7 +5,7 @@ import { needsLiveSearch } from "@/lib/ai/web-search";
 export interface OwnRecords {
   signed_in: boolean;
   profile?: { semester: number | null; batch: number | null; section: string | null; program: string | null; department: string | null } | null;
-  enrollments?: Array<{ course_code: string; course_title: string | null; slot_label?: string; room?: string | null; term?: string | null; faculty_name?: string | null; credits?: number | null }>;
+  enrollments?: Array<{ course_code: string; course_title: string | null; slot_label?: string; room?: string | null; term?: string | null; faculty_name?: string | null; credits?: number | null; source_type?: string; verified_at?: string }>;
   academic_records?: Array<{
     record_type: string;
     course_code: string | null;

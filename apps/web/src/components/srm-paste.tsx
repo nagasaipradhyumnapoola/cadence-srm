@@ -4,7 +4,7 @@ import React, { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ClipboardPaste, ExternalLink, FileUp, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
 import {
-  getCalendarDay,
+  termOn,
   getTodayIsoIST,
   parsePortalGrids,
   type PortalGrid,
@@ -79,7 +79,7 @@ export function SrmPaste() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<SaveSummary | null>(null);
 
-  const defaultTerm = useMemo(() => getCalendarDay(getTodayIsoIST())?.term ?? "2026-27-odd", []);
+  const defaultTerm = useMemo(() => termOn(getTodayIsoIST()), []);
   // Re-read every page together so marks can pick up course names from the attendance page.
   const result = useMemo(() => parsePortalGrids(grids, defaultTerm), [grids, defaultTerm]);
 

@@ -71,6 +71,15 @@ export function getCalendarDay(dateIso: string, overrideRows?: CalendarDayRecord
   return CALENDAR_BY_DATE.get(dateIso) ?? null;
 }
 
+/** The academic term a date falls in, used only when SRM's own page does not name one. */
+export function termOn(dateIso: string): string {
+  const known = getCalendarDay(dateIso)?.term;
+  if (known) return known;
+  const [year, month] = dateIso.split("-").map(Number);
+  const first = month >= 7 ? year : year - 1;
+  return `${first}-${String((first + 1) % 100).padStart(2, "0")}-${month >= 7 ? "odd" : "even"}`;
+}
+
 export function getNextClassDay(fromDateIso: string, overrideRows?: CalendarDayRecord[]): CalendarDayRecord | null {
   const rows = overrideRows ?? VERIFIED_CALENDAR;
   return (
@@ -122,43 +131,32 @@ function yearDate(term: string, year: number, event: RegExp): string | null {
 }
 
 export interface SemesterState {
-  /** The semester being studied, or the last one finished during a break. */
+  /** Exactly what Academia shows. It is never worked out from dates. */
   semester: number;
-  /** "break" is after its last working day and before the next one starts. */
-  phase: "studying" | "break" | "unknown";
+  /** Where today falls in that semester, from the SRM planner. */
+  phase: "upcoming" | "studying" | "ended" | "unknown";
+  starts_on: string | null;
   ended_on: string | null;
-  next: { semester: number; starts_on: string } | null;
+  /** The next first day of classes after this semester, while it is still ahead. */
+  next_start: string | null;
 }
 
-/**
- * Where a student is, from the semester SRM shows and the dates in the SRM planner.
- * SRM keeps showing the old semester through the holidays, so the number alone is not enough.
- */
-export function semesterState(saved: number | null | undefined, todayIso: string): SemesterState | null {
-  if (!saved || saved < 1 || saved > 8) return null;
-  const unknown: SemesterState = { semester: saved, phase: "unknown", ended_on: null, next: null };
+/** The semester Academia shows, with the planner's dates for it. Only Academia can move a student to another semester. */
+export function semesterState(semester: number | null | undefined, todayIso: string): SemesterState | null {
+  if (!semester || semester < 1 || semester > 12) return null;
+  const unknown: SemesterState = { semester, phase: "unknown", starts_on: null, ended_on: null, next_start: null };
   const academicYear = getCalendarDay(todayIso)?.term.slice(0, 7);
   if (!academicYear) return unknown;
-  const at = (semester: number) => {
-    const term = `${academicYear}-${semester % 2 ? "odd" : "even"}`;
-    const year = Math.ceil(semester / 2);
-    return { starts: yearDate(term, year, /commencement of classes/i), ends: yearDate(term, year, /last working day/i) };
-  };
-  const odd = saved % 2 ? saved : saved - 1;
-  const first = at(odd);
-  const second = at(odd + 1);
-  if (!first.starts || !first.ends || !second.starts || !second.ends || todayIso < first.starts) return unknown;
-  if (todayIso <= first.ends) return { semester: odd, phase: "studying", ended_on: null, next: { semester: odd + 1, starts_on: second.starts } };
-  if (todayIso < second.starts) return { semester: odd, phase: "break", ended_on: first.ends, next: { semester: odd + 1, starts_on: second.starts } };
-  return { semester: odd + 1, phase: todayIso <= second.ends ? "studying" : "break", ended_on: todayIso > second.ends ? second.ends : null, next: null };
-}
-
-/** The semester the listed courses belong to. SRM can still list the old ones after a new semester starts. */
-export function coursesSemester(saved: number | null | undefined, courses: Array<{ term?: string | null }>): number | null {
-  if (!saved) return null;
-  const term = courses.find((c) => c.term)?.term;
-  if (!term || /even/i.test(term) === (saved % 2 === 0)) return saved;
-  return saved % 2 ? saved + 1 : saved - 1;
+  const even = semester % 2 === 0;
+  const year = Math.ceil(semester / 2);
+  const starts = yearDate(`${academicYear}-${even ? "even" : "odd"}`, year, /commencement of classes/i);
+  const ends = yearDate(`${academicYear}-${even ? "even" : "odd"}`, year, /last working day/i);
+  if (!starts || !ends) return unknown;
+  if (todayIso > ends) return { ...unknown, phase: "ended", starts_on: starts, ended_on: ends, next_start: nextClassesStart(todayIso, year) };
+  if (todayIso >= starts) return { ...unknown, phase: "studying", starts_on: starts };
+  // Months before its dates, the saved number is more likely old than early.
+  const before = even ? yearDate(`${academicYear}-odd`, year, /last working day/i) : null;
+  return before && todayIso <= before ? unknown : { ...unknown, phase: "upcoming", starts_on: starts };
 }
 
 /** The next first day of classes for a year of study, or for most B.Tech students when the year is not known. */

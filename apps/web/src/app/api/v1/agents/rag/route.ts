@@ -333,7 +333,7 @@ async function answerQuestion(
       if (!uid) return { signed_in: false, note: "Sign in to access private enrollments, attendance, marks, and meetings." };
       const [me, enr, rec, mtgs, exams, tasks] = await Promise.all([
         supabase.from("profiles").select("semester,batch,section,program,department").eq("id", uid).maybeSingle(),
-        supabase.from("student_enrollments").select("course_code,course_title,slot_label,room,term,faculty_name,credits").eq("user_id", uid).eq("is_active", true),
+        supabase.from("student_enrollments").select("course_code,course_title,slot_label,room,term,faculty_name,credits,source_type,verified_at").eq("user_id", uid).eq("is_active", true),
         supabase.from("student_academic_records").select("record_type,course_code,title,metric_value,metric_max,percentage,grade,exam_date,start_time,hall,metadata,verified_at").eq("user_id", uid),
         supabase.from("meetings").select("title,starts_at,ends_at,status").eq("host_id", uid).gte("ends_at", new Date().toISOString()).order("starts_at", { ascending: true }).limit(5),
         supabase.from("class_exams").select("exam_name,subject,course_code,exam_date,start_time,end_time,venue,syllabus").gte("exam_date", todayIso).order("exam_date").limit(20),

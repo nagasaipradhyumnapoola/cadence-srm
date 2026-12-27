@@ -1,4 +1,4 @@
-import { coursesSemester, deriveClassesForDate, getCalendarDay, nextClassesStart, semesterState } from "@cadence/shared";
+import { deriveClassesForDate, getCalendarDay, nextClassesStart, semesterState } from "@cadence/shared";
 import { asksForNews, answerFromOwnRecords, plain, type OwnRecords } from "@/lib/ai/own-records";
 
 /** Facts about the student that Cadence already holds, so no AI is needed to answer them. */
@@ -104,6 +104,7 @@ export function asksAboutMe(question: string, todayIso: string): AboutMe | null 
 type Course = NonNullable<OwnRecords["enrollments"]>[number];
 
 const day = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+const istDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const TINY = new Set(["and", "of", "the", "for", "to", "in", "a", "an"]);
 
@@ -134,42 +135,42 @@ export function answerAboutMe(question: string, about: AboutMe, own: OwnRecords,
   const state = semesterState(saved, todayIso);
 
   if (about.kind === "start") {
-    const semester = about.semester ?? state?.next?.semester ?? null;
+    const semester = about.semester ?? (state?.phase === "upcoming" ? saved : null);
     const year = Math.ceil((semester ?? saved ?? 3) / 2);
     const date = nextClassesStart(todayIso, year);
     if (!date) return "SRM has not put the next start date in its planner yet, as far as Cadence can see. Check [Academia](https://academia.srmist.edu.in).";
     const left = Math.round((Date.parse(date) - Date.parse(todayIso)) / 86400000);
-    return `${semester ? `Semester ${semester} classes` : "B.Tech classes"} start on **${day(date)}**, ${left === 1 ? "tomorrow" : `${left} days from now`}. This is from the SRM academic planner.`;
+    return `${semester ? `Semester ${semester} classes` : state?.phase === "ended" ? "The next semester's classes" : "B.Tech classes"} start on **${day(date)}**, ${left === 1 ? "tomorrow" : `${left} days from now`}. This is from the SRM academic planner.`;
   }
 
   if (!own.signed_in) return "[Sign in](/auth) first, then I can answer from your own courses, attendance and marks.";
-  if (about.kind === "records") return answerFromOwnRecords(question, own, { onBreak: state?.phase === "break" });
+  if (about.kind === "records") return answerFromOwnRecords(question, own, { onBreak: state?.phase === "ended" || state?.phase === "upcoming" });
 
   const connect = "That is not in Cadence yet. [Connect SRM](/connect) once and it fills in by itself.";
   const courses = merged(own.enrollments ?? []);
   const asked = named(question, courses);
   const list = asked.length ? asked : courses;
-  const listed = coursesSemester(saved, own.enrollments ?? []);
-  const label = listed ? `semester ${listed}` : "this semester";
-  const over = Boolean(listed && state && (listed < state.semester || (listed === state.semester && state.phase === "break")));
-  const later = state?.phase === "break" && state.next ? `Semester ${state.next.semester} classes start on ${day(state.next.starts_on)}.` : "";
+  const label = saved ? `semester ${saved}` : "this semester";
+  // Only a synced timetable proves the number came from Academia. It can also be set by hand in Settings.
+  const checked = (own.enrollments ?? []).filter((c) => c.source_type === "academia_snapshot" && c.verified_at).map((c) => c.verified_at!).sort().at(-1);
+  const start = state?.phase === "upcoming" ? state.starts_on : (state?.next_start ?? null);
+  const later = start ? `${state?.phase === "upcoming" ? `Semester ${saved}` : "The next semester's"} classes start on ${day(start)}.` : "";
 
   switch (about.kind) {
     case "semester": {
       if (!state) return connect;
-      if (state.phase === "break" && state.next)
-        return `You are on your semester break. You finished **semester ${state.semester}** (last working day ${day(state.ended_on!)}), and **semester ${state.next.semester}** starts on **${day(state.next.starts_on)}**.`;
-      if (state.phase === "break") return `You finished **semester ${state.semester}** (last working day ${day(state.ended_on!)}). The dates for what comes next are not in the SRM planner yet.`;
-      return `You are in **semester ${state.semester}**, year ${Math.ceil(state.semester / 2)}.${state.phase === "unknown" ? " That is the semester saved in your profile." : ""}`;
+      return [
+        checked ? `Academia shows you in **semester ${state.semester}** (checked ${day(istDate(checked))}).` : `Your profile says **semester ${state.semester}**. [Connect SRM](/connect) to get it from Academia.`,
+        state.phase === "ended" ? `Its last working day was ${day(state.ended_on!)}.` : "",
+        later,
+        checked && state.phase === "ended" ? "This changes here as soon as Academia moves you to the next one." : "",
+      ].filter(Boolean).join(" ");
     }
     case "courses": {
-      const wanted = about.semester === "next" ? (state?.next?.semester ?? null) : about.semester;
-      if (about.semester === "next" && !wanted) return "I can't tell which semester comes next for you yet. [Connect SRM](/connect), or set your semester in [Settings](/settings).";
-      if (wanted && wanted !== listed) {
-        return `Your semester ${wanted} courses are not in Cadence. ${state && wanted >= state.semester ? "They come in by themselves once SRM puts them in your timetable." : "Cadence shows the ones SRM lists for you now."}${later && state?.next?.semester === wanted ? ` ${later}` : ""} The [Library](/study) has notes and papers by semester.`;
-      }
+      if (about.semester && about.semester !== saved)
+        return `${about.semester === "next" ? "Your next semester's" : `Your semester ${about.semester}`} courses are not in Cadence. It shows the courses Academia lists for you, and new ones come in by themselves once Academia has them.${later ? ` ${later}` : ""} The [Library](/study) has notes and papers by semester.`;
       if (!courses.length) return connect;
-      return `Your ${courses.length} courses in ${label}:\n${courses.map((c) => `- **${c.title}** (${c.code})`).join("\n")}${over ? `\n\nThat semester is over. ${later || "SRM has not listed your new courses yet."}` : ""}`;
+      return `Your ${courses.length} courses in ${label}:\n${courses.map((c) => `- **${c.title}** (${c.code})`).join("\n")}`;
     }
     case "faculty": {
       const lines = list.filter((c) => c.faculty.length).map((c) => `- **${c.title}**: ${c.faculty.join(", ")}`);
@@ -200,7 +201,7 @@ export function answerAboutMe(question: string, about: AboutMe, own: OwnRecords,
         return `${day(date!)}, day order ${found.dayOrder}:\n${found.classes.map((c) => `- ${clock(c.starts_at)} to ${clock(c.ends_at)}: **${plain(c.course_title)}**${c.room ? `, ${plain(c.room)}` : ""}`).join("\n")}`;
       const reason = date ? getCalendarDay(date)?.event_title : null;
       const none = date ? `No classes on ${day(date)}${reason ? ` (${plain(reason)})` : ""}.` : "You have no classes in the next two weeks.";
-      return `${none}${later ? ` You are on your semester break. ${later} Your new timetable comes in once SRM adds it.` : ""}`;
+      return `${none}${later ? ` ${later} Your new timetable comes in once Academia has it.` : ""}`;
     }
   }
 }

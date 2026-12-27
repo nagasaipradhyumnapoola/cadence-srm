@@ -5,6 +5,7 @@ import {
   getTodayIsoIST,
   portalRecordKey,
   type PortalSection,
+  termOn,
 } from "@cadence/shared";
 import { z } from "zod";
 import type { createRequestSupabase } from "@/lib/supabase/server";
@@ -222,7 +223,7 @@ export async function applyAcademiaSnapshot(
   if (body.enrollments?.length) {
     const rows = body.enrollments.map((e) => ({
       user_id: uid,
-      term: e.term || "2026-27-odd",
+      term: e.term || termOn(getTodayIsoIST()),
       course_code: e.course_code.toUpperCase(),
       course_title: e.course_title,
       slot_label: (e.slot_label || "TBA").toUpperCase(),

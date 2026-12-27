@@ -4,7 +4,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState } from "reac
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CalendarPlus, GraduationCap, Plus, Sparkles, Trash2, Upload } from "lucide-react";
-import { attendanceOutlook, coursesSemester, currentAttendance, currentTermCourses, getTodayIsoIST, onePerCourse, semesterState } from "@cadence/shared";
+import { attendanceOutlook, currentAttendance, currentTermCourses, getTodayIsoIST, onePerCourse, semesterState } from "@cadence/shared";
 import { AppShell } from "@/components/app-shell";
 import { attendanceAdvice, AttendanceCard, type AttendanceRow } from "@/components/attendance";
 import { Markdown } from "@/components/markdown";
@@ -173,11 +173,17 @@ function Academics() {
   );
 }
 
-function Courses({ courses, records, plans, onPlan, onAdd }: { courses: Array<Course & { term?: string | null }>; records: AcademicRecord[]; plans: StudyPlan[]; onPlan: () => Promise<void>; onAdd: (p: StudyPlan) => Promise<void> }) {
+function Courses({ courses, records, plans, onPlan, onAdd }: { courses: Array<Course & { source_type?: string; verified_at?: string }>; records: AcademicRecord[]; plans: StudyPlan[]; onPlan: () => Promise<void>; onAdd: (p: StudyPlan) => Promise<void> }) {
   const { toast, profile } = useApp();
   const state = semesterState(profile?.semester, getTodayIsoIST());
-  const listed = coursesSemester(profile?.semester, courses);
-  const over = Boolean(listed && state && (listed < state.semester || state.phase === "break"));
+  const checked = courses.filter((c) => c.source_type === "academia_snapshot" && c.verified_at).map((c) => c.verified_at!).sort().at(-1);
+  const start = state?.phase === "upcoming" ? state.starts_on : state?.next_start;
+  const about = [
+    checked && `From Academia, checked ${formatDay(new Date(checked).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), { day: "numeric", month: "short" })}.`,
+    state?.phase === "ended" && `Classes ended on ${formatDay(state.ended_on!)}.`,
+    start && `${state?.phase === "upcoming" ? "Classes" : "Next semester's classes"} start on ${formatDay(start)}.`,
+    checked && state?.phase === "ended" && "Your semester and courses change here when Academia changes them.",
+  ].filter(Boolean).join(" ");
   const [slugs, setSlugs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [advice, setAdvice] = useState<string | null>(null);
@@ -228,12 +234,8 @@ function Courses({ courses, records, plans, onPlan, onAdd }: { courses: Array<Co
           </div>
         </Section>
       )}
-      <Section title={!listed ? "This semester" : over ? `Semester ${listed}, finished` : `Semester ${listed}`}>
-        {over && (
-          <p className="-mt-1 mb-4 text-muted-foreground">
-            {state?.next ? `Semester ${state.next.semester} classes start on ${formatDay(state.next.starts_on)}. Its courses come in once SRM adds them to your timetable.` : "Your next courses come in once SRM adds them to your timetable."}
-          </p>
-        )}
+      <Section title={state ? `Semester ${state.semester}` : "This semester"}>
+        {about && <p className="-mt-1 mb-4 text-muted-foreground">{about}</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {courses.map((c) => (
             <Card key={c.id} style={hue(c.course_title)} className="flex flex-col">
