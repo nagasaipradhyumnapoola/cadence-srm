@@ -1,4 +1,5 @@
 mod notices;
+mod srm;
 
 use serde::Serialize;
 use tauri::{
@@ -20,12 +21,19 @@ const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 #[derive(Serialize)]
 struct Answer {
     allowed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    srm: Option<srm::Reply>,
 }
 
 /// The only thing the site can ask of this app. See `lib/device.ts` in the web app.
 #[tauri::command]
-fn device_message(app: AppHandle, message: String) -> Answer {
+async fn device_message(app: AppHandle, message: String) -> Answer {
     let message: serde_json::Value = serde_json::from_str(&message).unwrap_or_default();
+    if message["type"].as_str().is_some_and(|kind| kind.starts_with("srm.")) {
+        let part = move |name: &str| message[name].as_str().unwrap_or_default().to_string();
+        let reply = tauri::async_runtime::spawn_blocking(move || srm::answer(&app, &part("type"), &part("user"), &part("page"))).await;
+        return Answer { allowed: notices::allowed(), srm: reply.ok() };
+    }
     let check = |app: AppHandle| {
         std::thread::spawn(move || notices::check(&app));
     };
@@ -41,7 +49,7 @@ fn device_message(app: AppHandle, message: String) -> Answer {
         }
         _ => {}
     }
-    Answer { allowed: notices::allowed() }
+    Answer { allowed: notices::allowed(), srm: None }
 }
 
 /// Brings the window back, on a page of our own site if one is given.
@@ -122,7 +130,8 @@ pub fn run() {
             // Signed in: stay next to the clock so notices keep coming. Otherwise closing means closing.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
-                if notices::key(app).is_some() {
+                // SRM's sign-in window really closes.
+                if window.label() == "main" && notices::key(app).is_some() {
                     api.prevent_close();
                     let _ = window.hide();
                     notices::explain_once(app);

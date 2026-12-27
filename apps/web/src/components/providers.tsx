@@ -1,10 +1,11 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { clearSyncedRows } from "@/lib/clear-rows";
 import { linkDevice, unlinkDevice } from "@/lib/device";
+import { autoSyncSrm, disconnectSrm, forgetSrm, SRM_STALE, srmStore } from "@/lib/srm-sync";
 import { toast as notify } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -48,6 +49,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
   const wide = useMediaQuery("(min-width: 768px)");
+  const signedInAs = useRef<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
@@ -93,7 +95,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
       // Later, because the library must finish signing out before it takes another call.
-      if (event === "SIGNED_OUT") setTimeout(() => void unlinkDevice(supabase), 0);
+      if (event === "SIGNED_OUT") {
+        const left = signedInAs.current;
+        // The next person on this device must not get this student's SRM pages.
+        if (left) void forgetSrm(left);
+        setTimeout(() => void unlinkDevice(supabase), 0);
+      }
       // A new password switches every device off. This one belongs to the person who just changed it.
       if (event === "USER_UPDATED" && nextSession) setTimeout(() => void linkDevice(supabase, nextSession.user.id), 0);
       setSession(nextSession);
@@ -148,7 +155,19 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   const userId = user?.id;
   useEffect(() => {
-    if (userId) void linkDevice(supabase, userId);
+    if (!userId) return;
+    signedInAs.current = userId;
+    void linkDevice(supabase, userId);
+    const sync = () => {
+      if (document.visibilityState === "visible") void autoSyncSrm(supabase, userId);
+    };
+    sync();
+    const timer = setInterval(sync, SRM_STALE);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [supabase, userId]);
 
   const refreshProfile = useCallback(async () => {
@@ -160,16 +179,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [user, fetchUnread]);
 
   const signOut = useCallback(async () => {
-    // Older versions could remember an SRM portal login on this PC. Always wipe it.
-    try {
-      await fetch("/api/v1/academia/session", { method: "DELETE" });
-    } catch {
-      // continue sign-out cleanly
-    }
+    if (user && srmStore.get().connected) await disconnectSrm(supabase, user.id, false).catch(() => false);
     clearSyncedRows();
     await supabase.auth.signOut();
     toast("Signed out", "info");
-  }, [supabase, toast]);
+  }, [supabase, toast, user]);
 
   return (
     <AppContext.Provider

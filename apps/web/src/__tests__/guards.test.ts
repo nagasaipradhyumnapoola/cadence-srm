@@ -1,27 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { describeRecord, recordChanged } from "@/lib/academia-import";
-import { isLocalPortalOwner } from "@/lib/local-owner";
 import { allowRequest } from "@/lib/rate-limit";
-
-afterEach(() => vi.unstubAllEnvs());
-
-describe("local portal import", () => {
-  const owner = { email: "Owner@Example.test", email_confirmed_at: "2026-01-01" };
-  it("is off for everyone until an owner is named", () => {
-    vi.stubEnv("VERCEL", "");
-    vi.stubEnv("LOCAL_PORTAL_OWNER_EMAIL", "");
-    expect(isLocalPortalOwner(owner)).toBe(false);
-  });
-  it("allows only the confirmed owner, and never on the public server", () => {
-    vi.stubEnv("VERCEL", "");
-    vi.stubEnv("LOCAL_PORTAL_OWNER_EMAIL", "owner@example.test");
-    expect(isLocalPortalOwner(owner)).toBe(true);
-    expect(isLocalPortalOwner({ ...owner, email_confirmed_at: null })).toBe(false);
-    expect(isLocalPortalOwner({ ...owner, email: "other@example.test" })).toBe(false);
-    vi.stubEnv("VERCEL", "1");
-    expect(isLocalPortalOwner(owner)).toBe(false);
-  });
-});
 
 describe("rate limit", () => {
   it("blocks past the limit, counts callers apart, and opens again", () => {

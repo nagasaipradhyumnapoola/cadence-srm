@@ -12,8 +12,8 @@ const FILES = "https://web-mrud.vercel.app/files";
 
 /** The newest apps this version of the site knows about. The database can offer a newer one, never an older one. */
 export const NEWEST: Release[] = [
-  { platform: "android-apk", version: "1.3.0", filename: "Cadence-SRM-v1.3.0.apk", download_url: `${FILES}/Cadence-SRM-v1.3.0.apk`, size_bytes: 4914730, sha256: "641fe4788226615959aebcbfd13985a71f9a64b4379c4f90be53914072f2ed6a" },
-  { platform: "windows-exe", version: "1.3.0", filename: "Cadence-Desktop-v1.3.0.exe", download_url: `${FILES}/Cadence-Desktop-v1.3.0.exe`, size_bytes: 13808640, sha256: "33c2bca840f535e520c6bb574d18df35405aedf2a9182f4eea2c39947db39da0" },
+  { platform: "android-apk", version: "1.4.0", filename: "Cadence-SRM-v1.4.0.apk", download_url: `${FILES}/Cadence-SRM-v1.4.0.apk`, size_bytes: 4923878, sha256: "0d332bd9096433f75863447c8bed63dd32ba164ecd8a9e43acbfe9bca6256159" },
+  { platform: "windows-exe", version: "1.4.0", filename: "Cadence-Desktop-v1.4.0.exe", download_url: `${FILES}/Cadence-Desktop-v1.4.0.exe`, size_bytes: 14168064, sha256: "7ef5e559ec31e3677b38b57642e777641184bf9302621396a94fa917c6a4d668" },
 ];
 
 export function isNewer(a: string, b: string): boolean {

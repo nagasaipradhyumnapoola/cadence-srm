@@ -72,7 +72,7 @@ export const NAV_AREAS: NavArea[] = [
 ];
 
 export const MENU_PAGES: NavPage[] = [
-  { href: "/connect", label: "Import from SRM", icon: Upload, keywords: "academia student portal sync evarsity" },
+  { href: "/connect", label: "Connect SRM", icon: Upload, keywords: "academia student portal sync evarsity" },
   { href: "/notifications", label: "Notifications", icon: Bell, keywords: "activity updates" },
   { href: "/settings", label: "Settings", icon: Settings, keywords: "profile" },
   { href: "/downloads", label: "Get the apps", icon: Download, keywords: "apk android windows" },

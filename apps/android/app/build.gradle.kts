@@ -10,8 +10,8 @@ android {
         applicationId = "in.edu.srmist.cadence"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.4.0"
     }
 
     buildFeatures {
@@ -22,9 +22,12 @@ android {
         debug {
             // The site on the computer that runs the emulator.
             buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:3007\"")
+            // Practice pages on that computer. Pass -PrealSrm to use the real site.
+            buildConfigField("String", "SRM_URL", if (project.hasProperty("realSrm")) "\"https://academia.srmist.edu.in\"" else "\"http://10.0.2.2:3008\"")
         }
         release {
             buildConfigField("String", "BASE_URL", "\"https://web-mrud.vercel.app\"")
+            buildConfigField("String", "SRM_URL", "\"https://academia.srmist.edu.in\"")
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
         }

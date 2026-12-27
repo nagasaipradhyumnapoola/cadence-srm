@@ -253,7 +253,8 @@ export async function applyAcademiaSnapshot(
         .in("term", terms);
       if (activeError) throw new Error(activeError.message);
       const dropped = (active ?? []).filter((e) => !current.has(`${e.term}|${e.course_code}|${e.slot_label}`));
-      if (dropped.length > 0) {
+      // Losing most courses at once is a page that did not load fully, not a student leaving them.
+      if (dropped.length > 0 && dropped.length <= current.size) {
         const { error: dropError } = await supabase
           .from("student_enrollments")
           .update({ is_active: false })
@@ -353,16 +354,21 @@ export async function applyAcademiaSnapshot(
   }
 
   if (changes.length > 0) {
-    const listed = changes.slice(0, 3).join(" · ");
+    const listed = changes.slice(0, 3).join(", ");
     await supabase.from("notifications").insert({
       user_id: uid,
       kind: "academic_update",
       title: changes.length === 1 ? "1 academic update" : `${changes.length} academic updates`,
-      body: changes.length > 3 ? `${listed} · and ${changes.length - 3} more` : listed,
+      body: changes.length > 3 ? `${listed}, and ${changes.length - 3} more` : listed,
       deep_link: "/academics",
     });
   }
 
+  const { data: connection } = await supabase.from("academia_connections").select("scope").eq("user_id", uid).maybeSingle();
+  const before = (connection?.scope as { consented_at?: string; sections?: Record<string, string> } | null) ?? {};
+  const sections = { ...before.sections };
+  if (body.enrollments?.length) sections.timetable = new Date().toISOString();
+  for (const r of body.records ?? []) sections[r.record_type] = new Date().toISOString();
   const { error: connectionError } = await supabase.from("academia_connections").upsert(
     {
       user_id: uid,
@@ -375,7 +381,7 @@ export async function applyAcademiaSnapshot(
       sync_error: null,
       needs_user_action: null,
       last_content_hash: body.content_hash || null,
-      scope: { campus, program, department, semester, section, batch },
+      scope: { campus, program, department, semester, section, batch, consented_at: before.consented_at, sections },
       updated_at: new Date().toISOString(),
     },
     { onConflict: "user_id" }

@@ -9,6 +9,7 @@ import { AppShell } from "@/components/app-shell";
 import { attendanceAdvice, AttendanceCard, type AttendanceRow } from "@/components/attendance";
 import { Markdown } from "@/components/markdown";
 import { useApp } from "@/components/providers";
+import { SrmStale } from "@/components/srm-connect";
 import { Button, Card, EmptyState, Input, List, PageHeader, Section, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { hue } from "@/lib/hue";
@@ -141,6 +142,7 @@ function Academics() {
         subtitle={updated ? `Updated ${formatIstDateTime(updated)}` : undefined}
         actions={<Button variant="outline" asChild><Link href="/connect"><Upload className="size-4" /> Update from SRM</Link></Button>}
       />
+      <SrmStale />
       <Tabs value={tab} onValueChange={(id) => window.history.replaceState(null, "", id === "courses" ? "/academics" : `/academics?tab=${id}`)}>
         <TabsList variant="line" aria-label="Courses">
           {TABS.map((t) => (
@@ -159,7 +161,7 @@ function Academics() {
       ) : !courses ? (
         <Skeleton className="h-64" />
       ) : courses.length === 0 && records.length === 0 ? (
-        <EmptyState icon={<GraduationCap className="size-5" />} title="No courses yet" description="Copy your Academia page and paste it once. Courses, attendance and marks fill in together." action={<Button asChild><Link href="/connect">Import from SRM</Link></Button>} />
+        <EmptyState icon={<GraduationCap className="size-5" />} title="No courses yet" description="Connect SRM once. Courses, attendance and marks fill in together." action={<Button asChild><Link href="/connect">Connect SRM</Link></Button>} />
       ) : tab === "marks" ? (
         <Marks records={records} />
       ) : (

@@ -18,9 +18,12 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import java.util.Collections;
@@ -32,8 +35,22 @@ import org.json.JSONObject;
 public class MainActivity extends AppCompatActivity {
     private static final String BASE_URL = BuildConfig.BASE_URL;
     private final ExecutorService background = Executors.newSingleThreadExecutor();
+    /** Apart from the notices, so a slow check does not hold up SRM. */
+    private final ExecutorService srmWork = Executors.newSingleThreadExecutor();
     private WebView webView;
     private String activePath = "/today";
+    private JavaScriptReplyProxy signInReply;
+    private JSONObject signInAsked;
+    private final ActivityResultLauncher<Intent> signIn = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+        JavaScriptReplyProxy reply = signInReply;
+        signInReply = null;
+        if (reply == null) return;
+        try {
+            answer(reply, signInAsked, new JSONObject().put("connected", Srm.connected(this, signInAsked.optString("user"))));
+        } catch (JSONException ignored) {
+            // These values always fit.
+        }
+    });
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -93,8 +110,12 @@ public class MainActivity extends AppCompatActivity {
             WebViewCompat.addWebMessageListener(webView, "cadenceDevice", Collections.singleton(BASE_URL), (view, message, origin, mainFrame, reply) -> {
                 if (!mainFrame || message.getData() == null) return;
                 try {
-                    onSiteMessage(new JSONObject(message.getData()));
-                    reply.postMessage(new JSONObject().put("allowed", Notices.allowed(this)).toString());
+                    JSONObject asked = new JSONObject(message.getData());
+                    if (asked.optString("type").startsWith("srm.")) onSrmMessage(asked, reply);
+                    else {
+                        onSiteMessage(asked);
+                        answer(reply, asked, null);
+                    }
                 } catch (JSONException ignored) {
                     // Not a message this version knows.
                 }
@@ -118,10 +139,59 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    /** The website puts the id on every message, to match answers that come late. */
+    private void answer(JavaScriptReplyProxy reply, JSONObject asked, JSONObject srm) throws JSONException {
+        reply.postMessage(new JSONObject().put("id", asked.optInt("id")).put("allowed", Notices.allowed(this)).putOpt("srm", srm).toString());
+    }
+
+    private void onSrmMessage(JSONObject asked, JavaScriptReplyProxy reply) throws JSONException {
+        String user = asked.optString("user");
+        if (!SrmSignInActivity.supported()) {
+            answer(reply, asked, new JSONObject().put("connected", false).put("error", "unsupported"));
+            return;
+        }
+        if (asked.optString("type").equals("srm.signin")) {
+            if (user.isEmpty() || signInReply != null) {
+                answer(reply, asked, new JSONObject().put("connected", false));
+                return;
+            }
+            signInReply = reply;
+            signInAsked = asked;
+            signIn.launch(new Intent(this, SrmSignInActivity.class).putExtra(SrmSignInActivity.EXTRA_USER, user));
+            return;
+        }
+        srmWork.execute(() -> {
+            JSONObject srm = new JSONObject();
+            try {
+                if (asked.optString("type").equals("srm.disconnect")) Srm.forget(this);
+                if (asked.optString("type").equals("srm.page")) {
+                    try {
+                        srm.put("html", Srm.page(this, user, asked.optString("page")));
+                    } catch (Srm.Failed e) {
+                        srm.put("error", e.getMessage());
+                    }
+                }
+                srm.put("connected", Srm.connected(this, user));
+            } catch (JSONException ignored) {
+                // These values always fit.
+            }
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                try {
+                    answer(reply, asked, srm);
+                } catch (JSONException ignored) {
+                    // Same.
+                }
+            });
+        });
+    }
+
     private void onSiteMessage(JSONObject message) {
         switch (message.optString("type")) {
             case "key":
                 Notices.start(this, message.optString("key"));
+                // Someone has just signed in. Android itself writes this down only now and then.
+                CookieManager.getInstance().flush();
                 // Asked once someone has signed in, when it is clear what the notices are for.
                 if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
@@ -159,7 +229,18 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        // A page left open keeps running and talks to a screen that is gone.
+        ((ViewGroup) webView.getParent()).removeView(webView);
+        webView.destroy();
         background.shutdown();
+        srmWork.shutdown();
         super.onDestroy();
+    }
+
+    @Override
+    protected void onPause() {
+        // Closing the app right after signing in must not sign the student out.
+        CookieManager.getInstance().flush();
+        super.onPause();
     }
 }

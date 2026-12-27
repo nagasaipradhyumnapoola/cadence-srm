@@ -234,10 +234,10 @@ function Classes({ data, now, today }: { data: TodayData; now: number; today: st
         <p className="mt-3 max-w-xl leading-relaxed text-muted-foreground">
           {data.has_courses
             ? "Your timetable depends on whether you are in batch 1 or 2."
-            : "Copy your Academia page and paste it once. Your classes, attendance and marks then show here."}
+            : "Connect SRM once. Your classes, attendance and marks then show here."}
         </p>
         <Button size="lg" className="mt-6" asChild>
-          <Link href={data.has_courses ? "/settings" : "/connect"}>{data.has_courses ? "Open settings" : "Import from SRM"}</Link>
+          <Link href={data.has_courses ? "/settings" : "/connect"}>{data.has_courses ? "Open settings" : "Connect SRM"}</Link>
         </Button>
         <BorderBeam size={120} duration={9} colorFrom="#f5f5f4" colorTo="#47f55a" />
       </Card>

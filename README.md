@@ -77,8 +77,8 @@ On a phone:
 
 | | File | Needs |
 |---|---|---|
-| **Android** | [`Cadence-SRM-v1.3.0.apk`](https://web-mrud.vercel.app/files/Cadence-SRM-v1.3.0.apk) | Android 8 or newer |
-| **Windows** | [`Cadence-Desktop-v1.3.0.exe`](https://web-mrud.vercel.app/files/Cadence-Desktop-v1.3.0.exe) | 64-bit Windows 10 or 11 |
+| **Android** | [`Cadence-SRM-v1.4.0.apk`](https://web-mrud.vercel.app/files/Cadence-SRM-v1.4.0.apk) | Android 8 or newer |
+| **Windows** | [`Cadence-Desktop-v1.4.0.exe`](https://web-mrud.vercel.app/files/Cadence-Desktop-v1.4.0.exe) | 64-bit Windows 10 or 11 |
 
 Both are also on the [Downloads page](https://web-mrud.vercel.app/downloads).
 
@@ -86,15 +86,15 @@ Both are also on the [Downloads page](https://web-mrud.vercel.app/downloads).
 - **Windows:** open the file. Windows may say the publisher is unknown, because the file is not signed.
 - [`SHA256SUMS.txt`](https://web-mrud.vercel.app/files/SHA256SUMS.txt) lists the checksum of each file, so you can check that a download is complete and unchanged.
 
-Both apps show the live site, so new features arrive without a new download. A new version is only needed when the app itself changes, such as its notifications.
+Both apps show the live site, so new features arrive without a new download. A new version is only needed when the app itself changes, such as its notifications or the SRM sign-in.
 
 **Notifications:** sign in inside the app, then turn them on in **Settings**. The Android app checks about every 15 minutes, also when it is closed. The Windows app checks about every 2 minutes while it runs, also from the tray.
 
 ## Start in five steps
 
 1. Open [web-mrud.vercel.app](https://web-mrud.vercel.app) and create an account. Confirm it from the email you get.
-2. Go to **Connect SRM**. Sign in on SRM's own site, copy the page, and paste it into Cadence. Timetable, attendance, marks, exam timetable and results each have their own page.
-3. Check what was read, then save. **Today**, **Courses** and **Calendar** fill in.
+2. In the Android or Windows app, open **Connect SRM** and sign in on SRM's own page. Your timetable, attendance, test marks and faculty come in by themselves.
+3. **Today**, **Courses** and **Calendar** fill in, also on the website. They update by themselves whenever you use the app. Exam timetable and results are on SRM's Student Portal, which does not allow apps to read it, so copy those pages under **Connect SRM**.
 4. For class exams, open **Exams** and type your class code, or start a class and share its code.
 5. To let people book you, open **Meet**, then **Booking links**, and copy a link.
 
@@ -141,7 +141,7 @@ Some free models may learn from what they are sent. Those never receive a studen
 
 ## Privacy and safety
 
-- **Your SRM password never reaches Cadence.** You sign in on SRM's own site and paste a page. Register and phone numbers are not kept.
+- **Your SRM password never reaches Cadence.** You type it on SRM's own page. The app keeps only the sign-in SRM gives back, locked on your device, and never sends it to us. Cadence reads your Academia timetable and attendance pages and changes nothing. Register and phone numbers are not kept. You can disconnect, and delete what came from SRM, at any time.
 - **Your data is yours.** Each student's rows are closed to other students, by rules inside the database.
 - **Links in answers are checked.** Addresses the AI makes up are removed, and only SRM's own sites are called official.
 - **App notices use a separate key** that can do nothing but read new notices. It stops when you sign out, change your password, or choose "Turn off everywhere" in Settings.
@@ -150,6 +150,8 @@ Some free models may learn from what they are sent. Those never receive a studen
 ## Known limits
 
 - Notifications outside the page need the Android or Windows app. iPhones and plain browsers show them only inside Cadence.
+- Connecting to SRM needs the Android or Windows app, because browsers do not let one website read another. It updates while you use the app, not while it is closed.
+- SRM has no official connection for apps. If SRM changes its pages, updates can stop until Cadence is changed too. What you had stays.
 - The free AI and web search allow few questions a day. Ask can be busy when many people use it.
 - Library files belong to the people who shared them, so a link can stop working.
 - The SRM calendar covers July 2026 to June 2027. Always check important dates on SRM's own site.
@@ -161,7 +163,7 @@ Some free models may learn from what they are sent. Those never receive a studen
 
 **Do I need an account?** Only for your own things: courses, notes, tasks, class exams and booking links.
 
-**Do I have to give my SRM password?** No. Never type it into Cadence. You sign in on SRM's own site and paste a page.
+**Do I have to give my SRM password?** No. You type it on SRM's own page, which opens inside the app. Cadence cannot see it.
 
 **Is this an official SRM app?** No. It is a student project.
 

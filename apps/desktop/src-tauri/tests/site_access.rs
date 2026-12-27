@@ -34,4 +34,8 @@ fn only_our_site_may_talk_to_the_app() {
     assert!(call(&window, "https://web-mrud.vercel.app/study?subject=x"));
     assert!(!call(&window, "https://evil.example/today"));
     assert!(!call(&window, "http://web-mrud.vercel.app/today"));
+    // SRM's page opens in a window of its own, which may ask for nothing.
+    let srm = WebviewWindowBuilder::new(&app, "srm", Default::default()).build().unwrap();
+    assert!(!call(&srm, "https://academia.srmist.edu.in/"));
+    assert!(!call(&srm, "https://web-mrud.vercel.app/today"));
 }

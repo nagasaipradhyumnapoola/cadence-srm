@@ -210,10 +210,10 @@ function Settings() {
           <Card>
             <h2 className="text-2xl">SRM data</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              {connection?.last_sync_at ? `Last import ${formatIstDateTime(connection.last_sync_at)}.` : "Nothing imported yet."} You sign in on SRM&apos;s own site. Cadence never asks for your SRM password.
+              {connection?.last_sync_at ? `Last updated ${formatIstDateTime(connection.last_sync_at)}.` : "Not connected yet."} You type your SRM password on SRM&apos;s own page, never in Cadence.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button asChild><Link href="/connect"><Upload className="size-4" /> Import from SRM</Link></Button>
+              <Button asChild><Link href="/connect"><Upload className="size-4" /> SRM connection</Link></Button>
               <Button variant="ghost" disabled={busy} onClick={() => fileRef.current?.click()}>Use an export file</Button>
               <input ref={fileRef} type="file" aria-label="Export file" accept=".json,application/json" onChange={(e) => void handleSnapshotUpload(e)} className="hidden" />
             </div>

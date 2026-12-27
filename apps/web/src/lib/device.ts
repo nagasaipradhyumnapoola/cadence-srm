@@ -1,8 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** What the phone and Windows apps understand. They answer every message with whether they may show notices. */
-type Message = { type: "key"; key: string } | { type: "clear" } | { type: "check" } | { type: "status" } | { type: "settings" };
-type Answer = { allowed: boolean };
+type Message =
+  | { type: "key"; key: string }
+  | { type: "clear" | "check" | "status" | "settings" }
+  | { type: "srm.status" | "srm.signin" | "srm.disconnect"; user: string }
+  | { type: "srm.page"; user: string; page: string };
+/** `srm` is missing in app versions that cannot sign in to SRM. */
+export interface Answer {
+  id?: number;
+  allowed: boolean;
+  srm?: { connected: boolean; html?: string; error?: "signed_out" | "offline" | "server" | "busy" | "unsupported" };
+}
 
 interface AndroidPort {
   postMessage(message: string): void;
@@ -26,21 +35,28 @@ export function devicePlatform(): "android" | "windows" | null {
   return window.cadenceWindows && window.__TAURI_INTERNALS__ ? "windows" : null;
 }
 
-let waiting: Array<(answer: Answer | null) => void> = [];
+let waiting: Array<{ id: number; done: (answer: Answer | null) => void }> = [];
+let lastId = 0;
 
-export function askDevice(message: Message): Promise<Answer | null> {
-  const text = JSON.stringify(message);
+/** Null when the app does not answer in time. Pass 0 to wait as long as the person needs. */
+export function askDevice(message: Message, wait = 4000): Promise<Answer | null> {
+  const id = ++lastId;
+  const text = JSON.stringify({ ...message, id });
   const port = window.cadenceDevice;
   if (!port) return devicePlatform() ? window.__TAURI_INTERNALS__!.invoke<Answer>("device_message", { message: text }).catch(() => null) : Promise.resolve(null);
-  port.onmessage = (event) => waiting.shift()?.(JSON.parse(event.data) as Answer);
-  return new Promise((done) => {
-    const once = (answer: Answer | null) => {
-      waiting = waiting.filter((w) => w !== once);
-      done(answer);
+  port.onmessage = (event) => {
+    const answer = JSON.parse(event.data) as Answer;
+    // Older apps answer in order and without an id.
+    (answer.id ? waiting.find((w) => w.id === answer.id) : waiting[0])?.done(answer);
+  };
+  return new Promise((resolve) => {
+    const done = (answer: Answer | null) => {
+      waiting = waiting.filter((w) => w.id !== id);
+      resolve(answer);
     };
-    waiting.push(once);
+    waiting.push({ id, done });
     port.postMessage(text);
-    setTimeout(() => once(null), 4000);
+    if (wait) setTimeout(() => done(null), wait);
   });
 }
 

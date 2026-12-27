@@ -46,6 +46,19 @@ For sign-up and password emails, set these in Supabase:
 
 To see whether everything is connected, open [`/api/v1/health`](https://web-mrud.vercel.app/api/v1/health). It reports the database, the AI, email and the past papers service.
 
+## How the SRM connection works
+
+1. The app opens `academia.srmist.edu.in` in a browser of its own. Nothing is added to the page and nothing typed there is read.
+2. After each page the app asks SRM for the attendance page. If SRM shows it, the student is signed in. The app then locks the session (Android Keystore, or Windows data protection), ties it to that Cadence account, and empties that browser.
+3. The site asks the app for one page at a time, reads its tables in `packages/shared/src/portal-parser.ts`, and saves them with `POST /academia/import`. The session itself never leaves the app.
+4. It runs after connecting, on **Sync now**, and by itself every 30 minutes while the app is open. Apps read at most 20 pages an hour, one a second.
+
+The page names are in `apps/web/src/lib/srm-sync.ts`. If SRM renames a page, change them there; the apps need no update. Pages that cannot be read change nothing that was saved.
+
+Do not add SRM's Student Portal. Its sign-in page forbids automated tools. Academia's `robots.txt` asks automated visitors to stay away, so nothing is read while the app is closed. Ask SRM for written permission before changing either.
+
+**Practice pages:** a debug build of the Android app talks to `http://10.0.2.2:3008` instead of SRM. Add `-PrealSrm` for the real site.
+
 ## Addresses the server answers
 
 All of these start with `/api/v1`.
@@ -56,7 +69,7 @@ All of these start with `/api/v1`.
 | `GET /today`, `GET /calendar` | Day orders, holidays and the signed-in student's day |
 | `GET /library`, `GET /library/file` | Search the study library and open a file |
 | `GET /academics/catalog`, `/helper`, `/pyq` | Curriculum, study links and past papers |
-| `POST /academia/import` | Save what was read from pasted SRM pages |
+| `POST /academia/import` | Save what was read from SRM pages |
 | `GET, POST /availability` | Free times and weekly hours |
 | `GET /public/booking/{name}`, `POST /public/book` | What a guest sees, and booking a time |
 | `PATCH /meetings/{id}`, `GET /meetings/{id}/ics` | Change a meeting, or get its calendar file |
